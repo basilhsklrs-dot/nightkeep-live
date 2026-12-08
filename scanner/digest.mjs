@@ -2,7 +2,7 @@
 import { formatEuro } from '../shared/price.mjs';
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const STATUS = { blocked: 'μπλοκαρίστηκε', error: 'σφάλμα', empty: 'δεν βρέθηκαν προϊόντα', not_run: 'δεν ελέγχθηκε' };
+const STATUS = { partial: 'ελέγχθηκε μερικώς', blocked: 'μπλοκαρίστηκε', error: 'σφάλμα', empty: 'δεν βρέθηκαν προϊόντα', not_run: 'δεν ελέγχθηκε' };
 
 function rows(list) {
   return list.map(d => `<tr>

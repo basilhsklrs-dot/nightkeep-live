@@ -62,7 +62,7 @@ export async function renderPage(url, { minDelayMs = 3000, maxDelayMs = 5000, se
     // Σελίδα ελέγχου ασφαλείας: δίνουμε λίγο χρόνο να περάσει μόνη της
     if (looksBlocked(200, html)) { await page.waitForTimeout(12000); html = await page.content(); }
     const status = res ? res.status() : 0;
-    return { status, html, url: page.url(), blocked: status === 429 || looksBlocked(200, html) };
+    return { status, html, url: page.url(), rendered: true, blocked: status === 429 || looksBlocked(200, html) };
   } catch (e) {
     return { status: 0, html: '', url, blocked: false, error: String(e.message || e) };
   } finally {

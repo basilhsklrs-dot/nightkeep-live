@@ -56,8 +56,27 @@ test('Journal3/OpenCart: τίτλος από .name και όχι από κατα
   assert.equal(r[0].priceCents, 18500);
 });
 
+test('σταθερό link χωρίς αριθμό σελίδας', () => {
+  const html = `<div class="product-layout"><div class="product-thumb"><div class="name"><a href="/orient-easy.html?page=2&utm_source=x#top">Orient Easy</a></div><div class="price">244,00€</div></div></div>`;
+  assert.equal(extractListings(html, 'https://g.gr/c?page=2')[0].url, 'https://g.gr/orient-easy.html');
+});
+
 test('επόμενη σελίδα', () => {
   assert.equal(nextPageUrl('<a class="next page-numbers" href="/page/2/">→</a>', B), 'https://shop.example/page/2/');
   assert.equal(nextPageUrl('<ul class="pagination"><li><a href="?page=3">&gt;</a></li></ul>', 'https://x.gr/c?page=2'), 'https://x.gr/c?page=3');
   assert.equal(nextPageUrl('<p>τέλος</p>', B), null);
+});
+
+test('αποτυχία σε επόμενη σελίδα → partial, όχι ok', async () => {
+  const { scanShop } = await import('../scanner/eshops.mjs');
+  const page1 = `<ul class="products"><li class="product"><a class="woocommerce-LoopProduct-link" href="/a"><h2 class="woocommerce-loop-product__title">Orient Rookie 16</h2><span class="price">170€</span></a></li></ul><a class="next page-numbers" href="/page/2/">→</a>`;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async url => String(url).includes('/page/2/')
+    ? new Response('err', { status: 404 })
+    : new Response(page1, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
+  try {
+    const r = await scanShop({ name: 'T', listingUrl: 'https://t.gr/orient/' }, [{ code: '151521', name: 'ROOKIE 16”', retailCents: 18400 }], { log: () => {}, delays: { minDelayMs: 0, maxDelayMs: 1 } });
+    assert.equal(r.status, 'partial');
+    assert.equal(r.items.length, 1);
+  } finally { globalThis.fetch = realFetch; }
 });

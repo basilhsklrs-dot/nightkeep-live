@@ -31,23 +31,34 @@ export async function scanShop(shop, products, { knownMatches = {}, log = consol
     const seen = new Set();
     while (url && !seen.has(url) && pages < MAX_PAGES) {
       seen.add(url);
-      let r = cfg.render ? await renderPage(url, delays) : await politeFetch(url, delays);
-      let items = r.html ? extractListings(r.html, r.url || url, cfg) : [];
-      if (!cfg.render && (r.blocked || (!items.length && pages === 0))) {
-        // Δοκιμή με πραγματικό browser (σελίδες με JavaScript ή προστασία)
-        r = await renderPage(url, delays);
+      let r, items = [];
+      for (let attempt = 0; attempt < 2; attempt++) {
+        r = cfg.render ? await renderPage(url, delays) : await politeFetch(url, delays);
         items = r.html ? extractListings(r.html, r.url || url, cfg) : [];
+        if (!cfg.render && (r.blocked || (!items.length && pages === 0))) {
+          // Δοκιμή με πραγματικό browser (σελίδες με JavaScript)
+          r = await renderPage(url, delays);
+          items = r.html ? extractListings(r.html, r.url || url, cfg) : [];
+        }
+        if (!r.error && r.status < 500) break; // ξαναδοκιμάζουμε μία φορά μόνο σε σφάλμα δικτύου/server
       }
       pages++;
-      if (r.blocked) { status = 'blocked'; note = `μπλοκαρίστηκε στο ${url}`; break; }
-      if (r.error || r.status >= 400) { status = pages === 1 ? 'error' : status; note = r.error || `HTTP ${r.status}`; break; }
+      if (r.blocked) { status = 'blocked'; note = `μπλοκαρίστηκε στη σελίδα ${pages}`; break; }
+      if (r.error || r.status >= 400) {
+        // Αποτυχία σε οποιαδήποτε σελίδα: ο έλεγχος δεν είναι πλήρης, άρα δεν θεωρούμε ότι κάτι «εξαφανίστηκε»
+        status = pages === 1 ? 'error' : 'partial';
+        note = `σελίδα ${pages}: ${r.error || `HTTP ${r.status}`}`;
+        log(`  ${shop.name}: ${note}`);
+        break;
+      }
       const before = all.size;
       for (const it of items) all.set(it.url, it);
-      log(`  ${shop.name}: σελίδα ${pages}, ${items.length} προϊόντα`);
+      log(`  ${shop.name}: σελίδα ${pages}, ${items.length} προϊόντα${r.rendered ? ' (browser)' : ''}`);
       if (all.size === before) break; // ίδια προϊόντα ξανά → τέλος σελιδοποίησης
       url = nextPageUrl(r.html, r.url || url);
     }
-    if (status === 'blocked') break;
+    if (pages >= MAX_PAGES && url) { status = 'partial'; note = `έφτασε το όριο των ${MAX_PAGES} σελίδων`; }
+    if (status !== 'ok') break;
   }
   if (status === 'ok' && all.size === 0) { status = 'empty'; note = 'δεν βρέθηκαν προϊόντα'; }
   return { status, note, pages, items: classify([...all.values()], products, knownMatches) };

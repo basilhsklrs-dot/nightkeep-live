@@ -21,6 +21,17 @@ function absUrl(href, base) {
   try { return new URL(href, base).toString(); } catch { return null; }
 }
 
+// Σταθερό link προϊόντος: χωρίς αριθμό σελίδας λίστας, tracking και #.
+const VOLATILE_PARAMS = /^(page|p|pg|limit|sort|order|utm_.*|gclid|fbclid|srsltid|sid)$/i;
+export function canonicalUrl(href, base) {
+  const abs = absUrl(href, base);
+  if (!abs) return null;
+  const u = new URL(abs);
+  u.hash = '';
+  for (const k of [...u.searchParams.keys()]) if (VOLATILE_PARAMS.test(k)) u.searchParams.delete(k);
+  return u.toString();
+}
+
 function priceOf($, $el, firstText) {
   if (!$el || !$el.length) return null;
   if (firstText) {
@@ -60,7 +71,7 @@ function fromJsonLd($, baseUrl) {
         if (o.url && !node.url) url = o.url;
         if (o.offers) visit(o.offers, url);
       }
-      if (cents) out.push({ title: String(node.name).trim(), url: absUrl(url || baseUrl, baseUrl), priceCents: cents, inStock });
+      if (cents) out.push({ title: String(node.name).trim(), url: canonicalUrl(url || baseUrl, baseUrl), priceCents: cents, inStock });
     }
   };
   $('script[type="application/ld+json"]').each((_, el) => {
@@ -91,7 +102,7 @@ function fromCards($, baseUrl, a) {
     const priceCents = priceOf($, pick($card, a.price), a.firstText);
     if (!title || !href || !priceCents) return;
     const text = $card.text();
-    out.push({ title, url: absUrl(href, baseUrl), priceCents, inStock: OUT_OF_STOCK.test(text) || /outofstock/.test($card.attr('class') || '') ? false : true });
+    out.push({ title, url: canonicalUrl(href, baseUrl), priceCents, inStock: OUT_OF_STOCK.test(text) || /outofstock/.test($card.attr('class') || '') ? false : true });
   });
   return out;
 }

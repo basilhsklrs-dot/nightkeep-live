@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Orient: Έλεγχος τιμών</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="login" class="login hidden">
+  <form id="loginForm">
+    <h1>Έλεγχος τιμών Orient</h1>
+    <input type="password" id="password" placeholder="Κωδικός" autocomplete="current-password" required>
+    <button>Είσοδος</button>
+    <p id="loginError" class="error"></p>
+  </form>
+</div>
+<div id="app" class="hidden">
+  <header>
+    <h1>Έλεγχος τιμών Orient</h1>
+    <nav id="tabs">
+      <button data-tab="deviations" class="active">Αποκλίσεις <span id="cntDev" class="badge"></span></button>
+      <button data-tab="pending">Προς έλεγχο <span id="cntPend" class="badge"></span></button>
+      <button data-tab="shops">Καταστήματα</button>
+      <button data-tab="products">Τιμοκατάλογος</button>
+      <button data-tab="settings">Ρυθμίσεις</button>
+    </nav>
+    <button id="logout" class="link">Έξοδος</button>
+  </header>
+  <main>
+    <section id="tab-deviations">
+      <div class="filters">
+        <input id="fText" placeholder="Αναζήτηση προϊόντος ή καταστήματος">
+        <select id="fShop"><option value="">Όλα τα καταστήματα</option></select>
+        <select id="fSource"><option value="">Όλες οι πηγές</option><option value="eshop">Eshop</option><option value="skroutz">Skroutz</option><option value="bestprice">BestPrice</option></select>
+        <select id="fCat"><option value="">Όλες οι κατηγορίες</option></select>
+        <select id="fState"><option value="">Νέες και παλιές</option><option value="new">Μόνο νέες σήμερα</option></select>
+        <label>Διαφορά ≥ <input id="fPct" type="number" min="0" step="0.5" value="0" style="width:4em">%</label>
+      </div>
+      <p id="devSummary" class="muted"></p>
+      <div class="tablewrap"><table id="devTable"><thead><tr>
+        <th data-sort="shop_name">Κατάστημα</th><th data-sort="product_name">Προϊόν</th><th data-sort="price_cents" class="num">Τιμή</th>
+        <th data-sort="retail_cents" class="num">Προτ. λιανική</th><th data-sort="diff_cents" class="num">Διαφορά</th>
+        <th data-sort="below_since">Από</th><th></th></tr></thead><tbody></tbody></table></div>
+    </section>
+    <section id="tab-pending" class="hidden">
+      <p class="muted">Προϊόντα που η εφαρμογή δεν είναι σίγουρη σε ποιο μοντέλο αντιστοιχούν. Επιλέξτε το σωστό και πατήστε ✓, ή ✗ αν δεν είναι ποδήλατο του τιμοκαταλόγου. Η επιλογή σας θυμάται για πάντα.</p>
+      <div class="tablewrap"><table id="pendTable"><thead><tr><th>Κατάστημα</th><th>Τίτλος στο eshop</th><th class="num">Τιμή</th><th>Μοντέλο</th><th></th></tr></thead><tbody></tbody></table></div>
+    </section>
+    <section id="tab-shops" class="hidden">
+      <details class="box"><summary>➕ Προσθήκη καταστημάτων</summary>
+        <p class="muted">Επικολλήστε γραμμές CSV: <code>κατάστημα,πόλη,url_eshop,url_σελίδας_orient,email,πηγή,βεβαιότητα</code></p>
+        <textarea id="shopCsv" rows="6"></textarea>
+        <button id="shopImport">Προσθήκη (ως «προς έγκριση»)</button> <span id="shopImportMsg"></span>
+      </details>
+      <div class="tablewrap"><table id="shopTable"><thead><tr><th>Κατάστημα</th><th>Σελίδα Orient</th><th>Email</th><th>Τελευταίος έλεγχος</th><th class="num">Αποκλίσεις</th><th>Κατάσταση</th></tr></thead><tbody></tbody></table></div>
+    </section>
+    <section id="tab-products" class="hidden">
+      <div class="box">
+        <b>Νέος τιμοκατάλογος:</b> ανεβάστε το PDF ή Excel της Orient. Αντικαθιστά τις προτεινόμενες λιανικές τιμές. Η χονδρική δεν αποθηκεύεται.
+        <input type="file" id="plFile" accept=".pdf,.xlsx,.xls,.csv">
+        <div id="plPreview"></div>
+      </div>
+      <div class="tablewrap"><table id="prodTable"><thead><tr><th>Κωδικός</th><th>Μοντέλο</th><th>Κατηγορία</th><th class="num">Προτ. λιανική</th><th class="num">Eshop</th><th class="num">Χαμηλότερη τιμή</th></tr></thead><tbody></tbody></table></div>
+    </section>
+    <section id="tab-settings" class="hidden">
+      <div class="box">
+        <h3>Πρότυπο email προς κατάστημα</h3>
+        <p class="muted">Πεδία: {κατάστημα} {προϊόν} {link} {τιμή_καταστήματος} {προτεινόμενη_λιανική}. Κρατήστε το ενημερωτικό, χωρίς απαίτηση αλλαγής τιμής (ν. 3959/2011).</p>
+        <label>Θέμα<br><input id="tplSubject" style="width:100%"></label>
+        <label>Κείμενο<br><textarea id="tplBody" rows="12" style="width:100%"></textarea></label>
+        <label>Υπογραφή<br><textarea id="tplSig" rows="3" style="width:100%"></textarea></label>
+        <button id="tplSave">Αποθήκευση</button> <span id="tplMsg"></span>
+      </div>
+      <div class="box"><h3>Τελευταίοι έλεγχοι</h3><div id="runs"></div></div>
+    </section>
+  </main>
+</div>
+<dialog id="histDlg"><h3 id="histTitle"></h3><svg id="histSvg" width="560" height="200"></svg><div id="histList"></div><form method="dialog"><button>Κλείσιμο</button></form></dialog>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -85,6 +85,11 @@ export function matchListing(title, products, featCache = new Map()) {
   const ties = scored.filter(s => s.missing === best.missing && s.modelLen === best.modelLen && s.extraSoft === best.extraSoft);
   const candidates = scored.slice(0, 5).map(s => s.code);
   const score = Math.max(0, 1 - best.missing * 0.25);
-  if (best.missing === 0 && ties.length === 1) return { code: best.code, score, status: 'auto', candidates };
+  if (best.missing <= 1 && ties.length === 1) return { code: best.code, score, status: 'auto', candidates };
+  // Ισοβαθμία ανάμεσα σε μοντέλα με την ίδια προτεινόμενη λιανική (π.χ. boy/girl): η σύγκριση τιμής είναι ασφαλής
+  if (best.missing <= 1 && ties.length > 1) {
+    const prices = new Set(ties.map(t => products.find(p => p.code === t.code)?.retailCents));
+    if (prices.size === 1 && !prices.has(undefined)) return { code: best.code, score, status: 'auto', candidates };
+  }
   return { code: best.code, score: ties.length > 1 ? Math.min(score, 0.5) : score, status: 'pending', candidates };
 }

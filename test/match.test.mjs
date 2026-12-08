@@ -58,7 +58,21 @@ test('παρόμοια μοντέλα δεν μπερδεύονται', () => {
 test('ελλιπής τίτλος → προς έλεγχο', () => {
   assert.equal(m('Orient Snake').status, 'pending');
   assert.equal(m('Orient Hunter').status, 'pending');
-  assert.equal(m('Orient Volta 21sp').status, 'pending');
+  assert.equal(m('Orient Volta 21sp').status, 'pending'); // λείπουν μέγεθος και φύλο
+});
+
+test('μόνο ένα στοιχείο λείπει και το μοντέλο είναι μοναδικό → αυτόματα', () => {
+  assert.deepEqual([m('ORIENT CENTRO 7sp. (middle motor)').code, m('ORIENT CENTRO 7sp. (middle motor)').status], ['151618', 'auto']);
+  assert.equal(m('ORIENT FAT BOY 20" (rear motor)').status, 'auto');
+});
+
+test('ισοβαθμία boy/girl με ίδια τιμή → αυτόματα, με διαφορετική τιμή → προς έλεγχο', () => {
+  const ps = [
+    { code: '151313', name: 'COMFORT 24” boy 21sp.', retailCents: 18200 }, { code: '151314', name: 'COMFORT 24” girl 21sp.', retailCents: 18200 },
+    { code: '151219', name: 'MATRIX 26” man 21sp.', retailCents: 22600 }, { code: '151220', name: 'MATRIX 26” lady 21sp.', retailCents: 22300 },
+  ];
+  assert.equal(matchListing("ORIENT COMFORT 24'' ΜΩΒ", ps).status, 'auto');
+  assert.equal(matchListing("ORIENT MATRIX ΜΑΥΡΟ ΡΟΖ 26''", ps).status, 'pending');
 });
 
 test('άσχετα προϊόντα → none', () => {
