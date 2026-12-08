@@ -3,4 +3,4 @@ node_modules/
 .dev.vars
 *.local.*
 data/
-worker/public/shared/
+worker/src/assets.generated.mjs

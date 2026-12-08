@@ -71,7 +71,12 @@ export async function handle(request, env) {
   } catch (e) {
     return json({ error: String(e.message || e) }, 400);
   }
-  return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
+  if (env.STATIC) {
+    const a = env.STATIC[path];
+    if (a) return new Response(a[0], { headers: { 'content-type': a[1], 'cache-control': 'no-cache', 'x-robots-tag': 'noindex',
+      'content-security-policy': "default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://cdn.sheetjs.com; worker-src blob: https://cdnjs.cloudflare.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://cdnjs.cloudflare.com https://cdn.sheetjs.com; frame-ancestors 'none'" } });
+  }
+  return new Response('Not found', { status: 404 });
 }
 
-export default { fetch: handle };
+

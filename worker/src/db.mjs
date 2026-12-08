@@ -22,8 +22,10 @@ export async function startRun(db, day, now) {
 export async function getScannerConfig(db) {
   const products = (await db.prepare('SELECT code, name, category, wheel, retail_cents FROM products WHERE active = 1').all()).results
     .map(p => ({ code: p.code, name: p.name, category: p.category, wheel: p.wheel, retailCents: p.retail_cents }));
-  const shops = (await db.prepare("SELECT id, name, site_url, listing_url, config_json FROM shops WHERE status = 'approved'").all()).results
-    .map(s => ({ id: s.id, name: s.name, siteUrl: s.site_url, listingUrl: s.listing_url, config: s.config_json ? JSON.parse(s.config_json) : {} }));
+  const shops = (await db.prepare(`SELECT id, name, site_url, listing_url, config_json,
+      (SELECT COUNT(*) FROM listings l WHERE l.shop_id = shops.id AND l.gone = 0 AND l.match_status != 'rejected') AS last_count
+    FROM shops WHERE status = 'approved'`).all()).results
+    .map(s => ({ id: s.id, name: s.name, siteUrl: s.site_url, listingUrl: s.listing_url, lastCount: s.last_count, config: s.config_json ? JSON.parse(s.config_json) : {} }));
   const known = (await db.prepare("SELECT url, product_code, match_status FROM listings WHERE match_status IN ('confirmed','rejected')").all()).results;
   const knownMatches = Object.fromEntries(known.map(k => [k.url, { code: k.product_code, status: k.match_status }]));
   return { products, shops, knownMatches };

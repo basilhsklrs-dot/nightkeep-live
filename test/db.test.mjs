@@ -67,6 +67,7 @@ test('pending δεν μετράει ως απόκλιση· επιβεβαίωσ
   const cfg = await db.getScannerConfig(D);
   assert.deepEqual(cfg.knownMatches.u1, { code: '151521', status: 'confirmed' });
   assert.equal(cfg.shops.length, 1);
+  assert.equal(cfg.shops[0].lastCount, 1);
   assert.equal(cfg.products.length, 2);
 });
 

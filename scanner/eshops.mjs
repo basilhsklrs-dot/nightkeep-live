@@ -21,7 +21,10 @@ export function classify(items, products, knownMatches = {}) {
   return out;
 }
 
-export async function scanShop(shop, products, { knownMatches = {}, log = console.log, delays = {} } = {}) {
+export const ESHOP_DELAYS = { minDelayMs: 5000, maxDelayMs: 8000 };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+export async function scanShop(shop, products, { knownMatches = {}, log = console.log, delays = ESHOP_DELAYS, retryWaitMs = 60000 } = {}) {
   const cfg = shop.config || {};
   const urls = [].concat(shop.listingUrl || shop.listing_url || []).concat(cfg.extraUrls || []);
   const all = new Map();
@@ -35,6 +38,12 @@ export async function scanShop(shop, products, { knownMatches = {}, log = consol
       for (let attempt = 0; attempt < 2; attempt++) {
         r = cfg.render ? await renderPage(url, delays) : await politeFetch(url, delays);
         items = r.html ? extractListings(r.html, r.url || url, cfg) : [];
+        if (!cfg.render && !r.blocked && !items.length && r.status === 200) {
+          // Μερικά eshop επιστρέφουν προσωρινά άδεια σελίδα όταν έχουν φόρτο: περιμένουμε και ξαναδοκιμάζουμε
+          await sleep(retryWaitMs);
+          r = await politeFetch(url, delays);
+          items = r.html ? extractListings(r.html, r.url || url, cfg) : [];
+        }
         if (!cfg.render && (r.blocked || (!items.length && pages === 0))) {
           // Δοκιμή με πραγματικό browser (σελίδες με JavaScript)
           r = await renderPage(url, delays);
@@ -61,5 +70,11 @@ export async function scanShop(shop, products, { knownMatches = {}, log = consol
     if (status !== 'ok') break;
   }
   if (status === 'ok' && all.size === 0) { status = 'empty'; note = 'δεν βρέθηκαν προϊόντα'; }
-  return { status, note, pages, items: classify([...all.values()], products, knownMatches) };
+  const items = classify([...all.values()], products, knownMatches);
+  // Απότομη πτώση σε σχέση με τον προηγούμενο έλεγχο → πιθανό πρόβλημα του site, όχι πραγματική αφαίρεση προϊόντων
+  if (status === 'ok' && shop.lastCount >= 10 && items.length < shop.lastCount * 0.6) {
+    status = 'partial';
+    note = `βρέθηκαν ${items.length} προϊόντα έναντι ${shop.lastCount} την προηγούμενη φορά`;
+  }
+  return { status, note, pages, items };
 }

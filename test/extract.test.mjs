@@ -75,8 +75,20 @@ test('αποτυχία σε επόμενη σελίδα → partial, όχι ok',
     ? new Response('err', { status: 404 })
     : new Response(page1, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } });
   try {
-    const r = await scanShop({ name: 'T', listingUrl: 'https://t.gr/orient/' }, [{ code: '151521', name: 'ROOKIE 16”', retailCents: 18400 }], { log: () => {}, delays: { minDelayMs: 0, maxDelayMs: 1 } });
+    const r = await scanShop({ name: 'T', listingUrl: 'https://t.gr/orient/' }, [{ code: '151521', name: 'ROOKIE 16”', retailCents: 18400 }], { log: () => {}, delays: { minDelayMs: 0, maxDelayMs: 1 }, retryWaitMs: 0 });
     assert.equal(r.status, 'partial');
     assert.equal(r.items.length, 1);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test('απότομη πτώση πλήθους προϊόντων → partial', async () => {
+  const { scanShop } = await import('../scanner/eshops.mjs');
+  const page = `<ul class="products"><li class="product"><a class="woocommerce-LoopProduct-link" href="/a"><h2 class="woocommerce-loop-product__title">Orient Rookie 16</h2><span class="price">170€</span></a></li></ul>`;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(page, { status: 200, headers: { 'content-type': 'text/html' } });
+  try {
+    const r = await scanShop({ name: 'T', listingUrl: 'https://t.gr/o/', lastCount: 40 }, [{ code: '151521', name: 'ROOKIE 16”', retailCents: 18400 }], { log: () => {}, delays: { minDelayMs: 0, maxDelayMs: 1 }, retryWaitMs: 0 });
+    assert.equal(r.status, 'partial');
+    assert.match(r.note, /1 προϊόντα έναντι 40/);
   } finally { globalThis.fetch = realFetch; }
 });

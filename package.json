@@ -11,8 +11,8 @@
     "test": "node --test test/*.test.mjs",
     "scan": "node scanner/run.mjs",
     "scan:dry": "node scanner/run.mjs --dry",
-    "build:worker": "rm -rf worker/public/shared && mkdir -p worker/public/shared && cp shared/price.mjs shared/pricelist.mjs worker/public/shared/",
-    "deploy": "npm run build:worker && cd worker && wrangler deploy"
+    "build:worker": "node worker/build-assets.mjs",
+    "deploy": "cd worker && wrangler deploy"
   },
   "dependencies": {
     "cheerio": "1.0.0",
