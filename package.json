@@ -1,21 +1,21 @@
 {
-  "name": "castle-live",
-  "version": "2.3.0",
+  "name": "orient-price-monitor",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "TikTok LIVE retro pixel castle defense",
-  "engines": {
-    "node": ">=22"
-  },
+  "description": "Καθημερινός έλεγχος τιμών ποδηλάτων Orient σε ελληνικά eshop, Skroutz και BestPrice",
+  "engines": { "node": ">=20" },
   "scripts": {
-    "start": "node --env-file-if-exists=.env server.js",
-    "demo": "node --env-file-if-exists=.env server.js --demo",
-    "test": "node --test",
-    "check": "node --check server.js"
+    "test": "node --test test/*.test.mjs",
+    "scan": "node scanner/run.mjs",
+    "scan:dry": "node scanner/run.mjs --dry"
   },
   "dependencies": {
-    "tiktok-live-connector": "2.5.0",
-    "ws": "8.22.0",
-    "three": "0.170.0"
+    "cheerio": "1.0.0",
+    "nodemailer": "6.9.16"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0",
+    "wrangler": "3.99.0"
   }
 }
