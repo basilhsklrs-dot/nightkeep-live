@@ -6,7 +6,7 @@ export function parsePriceToCents(text) {
     .replace(/&nbsp;|&#160;| | /g, ' ')
     .replace(/&euro;|€|eur\b/gi, ' ')
     .trim();
-  const m = s.match(/\d[\d.,\s]*/);
+  const m = s.match(/\d[\d.,]*/);
   if (!m) return null;
   s = m[0].replace(/\s+/g, '');
   s = s.replace(/[.,]$/, '');

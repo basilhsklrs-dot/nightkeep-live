@@ -50,6 +50,8 @@ test('παρόμοια μοντέλα δεν μπερδεύονται', () => {
   assert.equal(m('Orient Centro 1.0 ηλεκτρικό').code, '151624');
   assert.equal(m('Orient S400 26').code, '151224');
   assert.equal(m('Orient Fat Boy 1.0 20" ηλεκτρικό').code, '151669');
+  assert.equal(m('Orient Boost 29 ΑΛΟΥΜΙΝΙΟΥ 21sp').code, '151525');
+  assert.equal(m('ORIENT BOOST lll 29″ 21sp.').code, '151454');
   assert.equal(m('Orient X-Trail 20 Freestyle bmx Black').code, '151420');
 });
 

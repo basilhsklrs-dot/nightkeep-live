@@ -15,6 +15,7 @@ export function normalizeTitle(input) {
   s = s.replace(/&quot;|&#34;|″|”|“|''|’’|``|inch(es)?\b/g, '"');
   s = s.replace(/(\d)\s*,\s*5\b/g, '$1.5');
   s = s.replace(/\bfat\s*-?\s*boy\b/g, ' fatboy ');
+  s = s.replace(/\blll\b/g, 'iii').replace(/\bll\b/g, 'ii');
   for (const [re, rep] of GREEK_WORDS) s = s.replace(re, rep);
   s = s.replace(/\bwomen'?s?\b|\bladies\b|\bwoman\b|\bgirls?\b|\bfemale\b/g, ' lady ');
   s = s.replace(/\bmen'?s?\b|\bboys?\b|\bmale\b/g, ' man ');

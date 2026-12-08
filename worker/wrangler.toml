@@ -1,0 +1,13 @@
+name = "orient-price-monitor"
+main = "src/index.mjs"
+compatibility_date = "2024-12-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "orient-price-monitor"
+database_id = "REPLACE_WITH_D1_ID"

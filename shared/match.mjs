@@ -5,6 +5,9 @@ const WHEELS = new Set(['12', '14', '16', '18', '20', '24', '26', '27.5', '28', 
 // Λέξεις που διαφοροποιούν μοντέλα με το ίδιο όνομα (π.χ. SNAKE vs SNAKE PRO).
 const VARIANTS = new Set(['pro', 'ii', 'iii', 'iv', '1.0', '2.0', '3.0', 'susp', 'rigid', 'alu', 'folding',
   'touring', 'magnesium', 'foldable', 'hub', 'disc', 'fr']);
+// Παραλλαγές που μπορεί να εμφανίζονται ως απλή περιγραφή (π.χ. «αλουμινίου», «δισκόφρενα»):
+// δεν αποκλείουν ένα μοντέλο αν λείπουν από αυτό, απλώς προτιμάται το μοντέλο που τις έχει.
+const SOFT = new Set(['alu', 'folding', 'disc', 'hub', 'fr', 'foldable']);
 // Λέξεις που περιγράφουν αλλά δεν χρειάζεται να υπάρχουν στον τίτλο.
 const DESCRIPTORS = new Set(['motor', 'middle', 'rear', 'front', 'basket', 'ebike', 'hydr', 'disk', 'hydr.disk',
   'mech', 'mech.disk', 'w', 'light', 'f', 'r', 'f+r', 'sp', 'v', 'brake', 'vbrake', 'orient']);
@@ -64,21 +67,22 @@ export function matchListing(title, products, featCache = new Map()) {
     if (!f) { f = productFeatures(p); featCache.set(p.code, f); }
     if (!f.model.length || !f.model.every(m => t.set.has(m))) continue;
     // Ο τίτλος έχει παραλλαγή που το προϊόν δεν έχει → άλλο μοντέλο
-    if ([...t.set].some(x => VARIANTS.has(x) && !f.variant.includes(x) && x !== 'disc' && x !== 'hub' && x !== 'fr')) continue;
+    if ([...t.set].some(x => VARIANTS.has(x) && !SOFT.has(x) && !f.variant.includes(x))) continue;
+    const extraSoft = [...t.set].filter(x => SOFT.has(x) && !f.variant.includes(x)).length;
     if (f.wheel && t.wheel && f.wheel !== t.wheel) continue;
     if (f.gender && t.gender && f.gender !== t.gender) continue;
     if (f.speeds && t.speeds && f.speeds !== t.speeds) continue;
     let missing = 0;
-    for (const v of f.variant) if (!t.set.has(v)) missing += (v === 'disc' || v === 'hub' || v === 'fr') ? 0.5 : 1;
+    for (const v of f.variant) if (!t.set.has(v)) missing += SOFT.has(v) ? 0.5 : 1;
     if (f.wheel && !t.wheel) missing += 1;
     if (f.gender && !t.gender) missing += 1;
-    scored.push({ code: p.code, missing, modelLen: f.model.length });
+    scored.push({ code: p.code, missing, extraSoft, modelLen: f.model.length });
   }
   if (!scored.length) return { code: null, score: 0, status: 'none', candidates: [] };
   // Προτιμάμε λιγότερα κενά και μετά πιο συγκεκριμένο όνομα μοντέλου
-  scored.sort((a, b) => a.missing - b.missing || b.modelLen - a.modelLen);
+  scored.sort((a, b) => a.missing - b.missing || b.modelLen - a.modelLen || a.extraSoft - b.extraSoft);
   const best = scored[0];
-  const ties = scored.filter(s => s.missing === best.missing && s.modelLen === best.modelLen);
+  const ties = scored.filter(s => s.missing === best.missing && s.modelLen === best.modelLen && s.extraSoft === best.extraSoft);
   const candidates = scored.slice(0, 5).map(s => s.code);
   const score = Math.max(0, 1 - best.missing * 0.25);
   if (best.missing === 0 && ties.length === 1) return { code: best.code, score, status: 'auto', candidates };
