@@ -1,0 +1,36 @@
+name: Νυχτερινός έλεγχος τιμών Orient
+
+on:
+  schedule:
+    - cron: '0 0 * * *'   # 02:00 ώρα Ελλάδας (χειμώνας) / 03:00 (καλοκαίρι)
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'eshops, marketplaces ή κενό για όλα'
+        required: false
+        default: ''
+
+concurrency:
+  group: scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - name: Έλεγχος
+        run: node scanner/run.mjs ${{ github.event.inputs.only && format('--only={0}', github.event.inputs.only) || '' }}
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          SCANNER_TOKEN: ${{ secrets.SCANNER_TOKEN }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
