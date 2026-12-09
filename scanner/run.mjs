@@ -13,7 +13,7 @@ import { scannerToken } from './token.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v ?? true]; }));
 const API = process.env.API_URL?.replace(/\/$/, '');
-const PARALLEL_SHOPS = 4;
+const PARALLEL_SHOPS = 6; // διαφορετικά sites· σε κάθε site μία σελίδα τη φορά με 5–8″ παύση
 
 async function api(path, body) {
   const res = await fetch(`${API}/api/scanner/${path}`, {
