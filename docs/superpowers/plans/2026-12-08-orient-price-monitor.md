@@ -58,7 +58,7 @@ Greek single page: login, tabs Αποκλίσεις / Προς έλεγχο / Κ
 - [ ] Dry-run against the six shops locally (`--dry`), verify extracted counts; commit.
 
 ### Task 6: Deploy + seed
-- [ ] Create D1, deploy Worker, set secrets, import price list (116), import approved shops, set GitHub secrets `API_URL`, `SCANNER_TOKEN`; user adds `GMAIL_USER`, `GMAIL_APP_PASSWORD`.
+- [ ] Create D1, deploy Worker, set secrets, import price list (116), import approved shops, set GitHub secrets `API_URL`, `SCANNER_TOKEN` (no Gmail: results are shown only in the app).
 - [ ] Trigger workflow manually; verify results in dashboard.
 
 ### Task 7: Shop discovery

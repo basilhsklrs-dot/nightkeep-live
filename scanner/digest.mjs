@@ -49,13 +49,3 @@ export function buildDigest(s) {
   return { subject, html, text };
 }
 
-export async function sendDigest(digest, env = process.env) {
-  if (!env.GMAIL_USER || !env.GMAIL_APP_PASSWORD) {
-    console.log('ℹ️  Δεν έχουν οριστεί GMAIL_USER / GMAIL_APP_PASSWORD: το email δεν στάλθηκε.\n' + digest.text);
-    return false;
-  }
-  const { default: nodemailer } = await import('nodemailer');
-  const t = nodemailer.createTransport({ service: 'gmail', auth: { user: env.GMAIL_USER, pass: env.GMAIL_APP_PASSWORD } });
-  await t.sendMail({ from: `Orient Price Monitor <${env.GMAIL_USER}>`, to: env.DIGEST_TO || env.GMAIL_USER, subject: digest.subject, html: digest.html, text: digest.text });
-  return true;
-}

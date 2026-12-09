@@ -1,7 +1,6 @@
 // Νυχτερινός έλεγχος. Τρέχει στο GitHub Actions.
 //   API_URL, SCANNER_TOKEN       → Cloudflare Worker
-//   GMAIL_USER, GMAIL_APP_PASSWORD → πρωινό email
-//   --nightly : πλήρης νυχτερινός έλεγχος + πρωινό email
+//   --nightly : πλήρης νυχτερινός έλεγχος (αποτελέσματα μόνο στην εφαρμογή, χωρίς email)
 //   --request : εκτελεί το παλαιότερο αίτημα «Έλεγχος τώρα» από την εφαρμογή (όλα / ένα eshop / ένα μοντέλο)
 //   --dry     : τοπική δοκιμή χωρίς API (διαβάζει data/products.json, data/shops.json)
 //   --only=eshops|marketplaces   --shop=<όνομα>   (για δοκιμές)
@@ -9,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { scanShop } from './eshops.mjs';
 import { scanMarketplace, searchQueries } from './marketplaces.mjs';
 import { closeBrowser } from './fetch.mjs';
-import { buildDigest, sendDigest } from './digest.mjs';
+import { buildDigest } from './digest.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v ?? true]; }));
 const API = process.env.API_URL?.replace(/\/$/, '');
@@ -31,18 +30,18 @@ async function main() {
   if (!dry && (!API || !TOKEN)) throw new Error('Λείπουν API_URL / SCANNER_TOKEN');
 
   // Τι θα ελεγχθεί
-  let job = { kind: 'all', target: null, label: 'Έλεγχος', email: false };
+  let job = { kind: 'all', target: null, label: 'Έλεγχος' };
   let runId = 0, day = 'dry';
   if (args.request) {
     const c = await api('claim', {});
     if (c.none) { console.log('Δεν υπάρχει αίτημα ελέγχου.'); return; }
-    job = { ...c, email: false };
+    job = { ...c };
     ({ runId, day } = c);
   }
   const config = dry
     ? { products: JSON.parse(readFileSync('data/products.json', 'utf8')), shops: JSON.parse(readFileSync('data/shops.json', 'utf8')), knownMatches: {} }
     : await api('config');
-  if (!dry && !args.request) { ({ runId, day } = await api('start', {})); job.email = !!args.nightly; }
+  if (!dry && !args.request) { ({ runId, day } = await api('start', {})); }
   console.log(`▶ ${job.label || job.kind}${job.target ? ` (${job.target})` : ''}`);
 
   try {
@@ -98,7 +97,6 @@ async function main() {
     const summary = await api('finish', { runId, day, scanned, sourceStatus, productCode: model });
     const digest = buildDigest(summary);
     console.log(`\n${digest.subject}`);
-    if (job.email) await sendDigest(digest);
   } catch (e) {
     if (!dry && runId) await api('fail', { runId, note: String(e.message || e) }).catch(() => {});
     throw e;
