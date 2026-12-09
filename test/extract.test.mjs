@@ -92,3 +92,10 @@ test('απότομη πτώση πλήθους προϊόντων → partial', 
     assert.match(r.note, /1 προϊόντα έναντι 40/);
   } finally { globalThis.fetch = realFetch; }
 });
+
+test('classify: αγνοεί μεταχειρισμένα', async () => {
+  const { classify } = await import('../scanner/eshops.mjs');
+  const products = [{ code: '151600', name: 'BOOST 29"', category: 'MTB', wheel: '29', retailCents: 35100 }];
+  const out = classify([{ title: 'Μεταχειρισμένο ποδήλατο ORIENT Boost 29”', url: 'https://x/1', priceCents: 35000 }], products);
+  assert.equal(out.length, 0);
+});

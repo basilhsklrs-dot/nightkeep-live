@@ -6,7 +6,8 @@ export function parsePriceToCents(text) {
     .replace(/&nbsp;|&#160;| | /g, ' ')
     .replace(/&euro;|€|eur\b/gi, ' ')
     .trim();
-  const m = s.match(/\d[\d.,]*/);
+  // "4 499,00": χιλιάδες με κενό (μόνο ομάδες των 3 ψηφίων)
+  const m = s.match(/\d{1,3}(?: \d{3})+(?:[.,]\d{1,2})?(?![\d.,])/) || s.match(/\d[\d.,]*/);
   if (!m) return null;
   s = m[0].replace(/\s+/g, '');
   s = s.replace(/[.,]$/, '');

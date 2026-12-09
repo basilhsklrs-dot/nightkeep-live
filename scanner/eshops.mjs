@@ -5,10 +5,14 @@ import { matchListing } from '../shared/match.mjs';
 
 const MAX_PAGES = 40;
 
+// Μεταχειρισμένα / εκθεσιακά δεν συγκρίνονται με την προτεινόμενη λιανική καινούριου.
+export const USED = /μεταχειρισμ|used\b|second.?hand|ανακατασκευασμ|refurb/i;
+
 export function classify(items, products, knownMatches = {}) {
   const cache = new Map();
   const out = [];
   for (const it of items) {
+    if (USED.test(it.title || '')) continue;
     const known = knownMatches[it.url];
     if (known) { // ο χρήστης έχει ήδη αποφασίσει για αυτό το link
       out.push({ ...it, productCode: known.code, matchStatus: known.status, matchScore: 1 });

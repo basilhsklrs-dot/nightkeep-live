@@ -30,3 +30,9 @@ test('formatEuro', () => {
   assert.equal(formatEuro(155400), '1.554,00 €');
   assert.equal(formatEuro(1), '0,01 €');
 });
+
+test('χιλιάδες με κενό', () => {
+  assert.equal(parsePriceToCents(' 4 499,00 € '), 449900);
+  assert.equal(parsePriceToCents('1 554 €'), 155400);
+  assert.equal(parsePriceToCents('349,00 €'), 34900);
+});

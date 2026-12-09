@@ -14,6 +14,10 @@ export const ADAPTERS = [
   { name: 'opencart', card: '.product-thumb, .product-layout .product-thumb, .product-grid-item', title: '.name a, .caption h4 a, h4 a, .caption a', link: '.name a, .caption h4 a, h4 a, .image a, a', price: '.price-new, .price-special, .price' },
   { name: 'magento', card: 'li.product-item, .product-item-info', title: '.product-item-link, .product-item-name a', link: 'a.product-item-link, a', price: '[data-price-type=finalPrice] .price, .special-price .price, .price' },
   { name: 'shopify', card: '.product-card, .grid-product, .card-wrapper', title: '.product-card__title, .grid-product__title, .card__heading', link: 'a', price: '.price-item--sale, .price__sale .price-item, .price-item, .product-price, .money' },
+  { name: 'nopcommerce', card: '.product-item[data-productid], .item-box .product-item', title: '.product-title a, h2.product-title', link: '.product-title a, .picture a', price: '.actual-price, .prices .price' },
+  { name: 'prestashop16', card: '.ajax_block_product, .product_list .product-container', title: 'a.product-name', link: 'a.product-name, a.product_img_link', price: '.content_price .product-price, .content_price .price, .price.product-price' },
+  { name: 'virtuemart', card: '.browse-view .product, .product.vertical-separator', title: '.catProductTitle a, h2 a, h3 a', link: '.catProductTitle a, h2 a, h3 a, a', price: '.PricesalesPrice .PricesalesPrice, .PricesalesPrice, .product-price' },
+  { name: 'bootstrap-card', card: '.card.product', title: '.titlecard a, a.font-weight-bold', link: '.titlecard a, a.font-weight-bold', price: '.pricecard' },
   { name: 'microdata', card: '[itemtype*="schema.org/Product"]', title: '[itemprop=name]', link: 'a[itemprop=url], a', price: '[itemprop=price]' },
 ];
 
