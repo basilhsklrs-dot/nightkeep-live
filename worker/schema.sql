@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS price_history (
   listing_id INTEGER NOT NULL, day TEXT NOT NULL, price_cents INTEGER NOT NULL, PRIMARY KEY (listing_id, day)
 );
 CREATE TABLE IF NOT EXISTS runs (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT, started_at TEXT, finished_at TEXT, summary_json TEXT
+  id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT, started_at TEXT, finished_at TEXT, summary_json TEXT,
+  kind TEXT NOT NULL DEFAULT 'all', target TEXT, label TEXT, status TEXT NOT NULL DEFAULT 'done',
+  trigger TEXT NOT NULL DEFAULT 'schedule', requested_at TEXT, progress_json TEXT
 );
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);

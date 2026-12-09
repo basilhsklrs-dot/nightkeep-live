@@ -1,23 +1,40 @@
-name: Νυχτερινός έλεγχος τιμών Orient
+name: Έλεγχος τιμών Orient
 
 on:
   schedule:
-    - cron: '0 0 * * *'   # 02:00 ώρα Ελλάδας (χειμώνας) / 03:00 (καλοκαίρι)
+    - cron: '0 0 * * *'      # νυχτερινός έλεγχος: 02:00 ώρα Ελλάδας (χειμώνας) / 03:00 (καλοκαίρι)
+    - cron: '*/10 * * * *'   # κάθε 10' ελέγχει αν πατήθηκε «Έλεγχος τώρα» στην εφαρμογή
   workflow_dispatch:
-    inputs:
-      only:
-        description: 'eshops, marketplaces ή κενό για όλα'
-        required: false
-        default: ''
-
-concurrency:
-  group: scan
-  cancel-in-progress: false
 
 jobs:
+  # Γρήγορος έλεγχος: υπάρχει αίτημα από την εφαρμογή; (μερικά δευτερόλεπτα)
+  poll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      mode: ${{ steps.decide.outputs.mode }}
+    steps:
+      - id: decide
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          SCANNER_TOKEN: ${{ secrets.SCANNER_TOKEN }}
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ] || [ "$SCHEDULE" = "0 0 * * *" ]; then
+            echo "mode=nightly" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          n=$(curl -sf -H "authorization: Bearer $SCANNER_TOKEN" "$API_URL/api/scanner/pending" | sed -E 's/.*"pending":([0-9]+).*/\1/' || echo 0)
+          if [ "${n:-0}" -gt 0 ] 2>/dev/null; then echo "mode=request" >> "$GITHUB_OUTPUT"; else echo "mode=none" >> "$GITHUB_OUTPUT"; fi
+
   scan:
+    needs: poll
+    if: needs.poll.outputs.mode != 'none'
     runs-on: ubuntu-latest
     timeout-minutes: 330
+    concurrency:
+      group: scan
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,7 +45,15 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm test
       - name: Έλεγχος
-        run: node scanner/run.mjs ${{ github.event.inputs.only && format('--only={0}', github.event.inputs.only) || '' }}
+        run: |
+          if [ "${{ needs.poll.outputs.mode }}" = "nightly" ]; then
+            node scanner/run.mjs --nightly
+          fi
+          # Εκτέλεση όσων αιτημάτων περιμένουν (και όσων έγιναν όσο έτρεχε ο νυχτερινός)
+          for i in 1 2 3 4 5; do
+            node scanner/run.mjs --request | tee /tmp/out.txt
+            grep -q "Δεν υπάρχει αίτημα" /tmp/out.txt && break
+          done
         env:
           API_URL: ${{ secrets.API_URL }}
           SCANNER_TOKEN: ${{ secrets.SCANNER_TOKEN }}

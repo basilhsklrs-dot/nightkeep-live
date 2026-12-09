@@ -20,14 +20,14 @@ export function searchQueries(products) {
   return [...set].sort();
 }
 
-export async function scanMarketplace(key, products, { knownMatches = {}, log = console.log, delays = { minDelayMs: 20000, maxDelayMs: 40000 } } = {}) {
+export async function scanMarketplace(key, products, { knownMatches = {}, log = console.log, delays = { minDelayMs: 20000, maxDelayMs: 40000 }, queries = null } = {}) {
   const mk = MARKETPLACES[key];
   const browser = await getBrowser();
   const context = await browser.newContext({ userAgent: USER_AGENT, locale: 'el-GR' });
   const all = new Map();
   let status = 'ok', note = '', done = 0;
   try {
-    for (const q of searchQueries(products)) {
+    for (const q of queries || searchQueries(products)) {
       const r = await renderPage(mk.search(q), { ...delays, context });
       done++;
       if (r.blocked) { status = 'blocked'; note = `${mk.name}: σελίδα προστασίας από bots μετά από ${done} αναζητήσεις`; break; }

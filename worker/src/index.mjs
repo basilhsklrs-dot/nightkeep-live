@@ -23,7 +23,10 @@ export async function handle(request, env) {
     if (path.startsWith('/api/scanner/')) {
       if (!isScanner(env, request)) return json({ error: 'unauthorized' }, 401);
       if (path === '/api/scanner/config' && method === 'GET') return json(await db.getScannerConfig(D));
-      if (path === '/api/scanner/start' && method === 'POST') return json({ runId: await db.startRun(D, day, now), day });
+      if (path === '/api/scanner/start' && method === 'POST') return json({ runId: await db.startRun(D, day, now), day, kind: 'all' });
+      if (path === '/api/scanner/pending' && method === 'GET') return json({ pending: await db.pendingRequests(D) });
+      if (path === '/api/scanner/claim' && method === 'POST') return json((await db.claimRequest(D, day, now)) || { none: true });
+      if (path === '/api/scanner/fail' && method === 'POST') { const b = await body(); await db.failRun(D, b.runId, now, b.note); return json({ ok: true }); }
       if (path === '/api/scanner/results' && method === 'POST') { const b = await body(); return json(await db.ingestResults(D, { ...b, day: b.day || day })); }
       if (path === '/api/scanner/finish' && method === 'POST') {
         const b = await body();
@@ -65,7 +68,11 @@ export async function handle(request, env) {
       if (path === '/api/products/import' && method === 'POST') { const b = await body(); return json(await db.importProducts(D, b.products, now)); }
       if (path === '/api/settings' && method === 'GET') return json(await db.getSettings(D));
       if (path === '/api/settings' && method === 'PUT') return json(await db.putSettings(D, await body()));
-      if (path === '/api/runs') return json((await D.prepare('SELECT * FROM runs ORDER BY id DESC LIMIT 30').all()).results);
+      if (path === '/api/runs' || (path === '/api/scans' && method === 'GET')) return json(await db.listRuns(D));
+      if (path === '/api/scans' && method === 'POST') return json(await db.requestScan(D, await body(), now));
+      if (path === '/api/summary') return json(await db.summary(D, day));
+      if ((m = path.match(/^\/api\/shops\/(\d+)$/))) return json(await db.shopDetail(D, +m[1]));
+      if ((m = path.match(/^\/api\/products\/(\w+)$/))) return json(await db.productDetail(D, m[1]));
       return json({ error: 'not found' }, 404);
     }
   } catch (e) {

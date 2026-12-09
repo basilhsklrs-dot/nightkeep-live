@@ -1,11 +1,13 @@
 // Νυχτερινός έλεγχος. Τρέχει στο GitHub Actions.
 //   API_URL, SCANNER_TOKEN       → Cloudflare Worker
 //   GMAIL_USER, GMAIL_APP_PASSWORD → πρωινό email
-//   --dry  : τοπική δοκιμή χωρίς API (διαβάζει data/products.json, data/shops.json)
-//   --only=eshops|marketplaces   --shop=<όνομα>
+//   --nightly : πλήρης νυχτερινός έλεγχος + πρωινό email
+//   --request : εκτελεί το παλαιότερο αίτημα «Έλεγχος τώρα» από την εφαρμογή (όλα / ένα eshop / ένα μοντέλο)
+//   --dry     : τοπική δοκιμή χωρίς API (διαβάζει data/products.json, data/shops.json)
+//   --only=eshops|marketplaces   --shop=<όνομα>   (για δοκιμές)
 import { readFileSync } from 'node:fs';
 import { scanShop } from './eshops.mjs';
-import { scanMarketplace } from './marketplaces.mjs';
+import { scanMarketplace, searchQueries } from './marketplaces.mjs';
 import { closeBrowser } from './fetch.mjs';
 import { buildDigest, sendDigest } from './digest.mjs';
 
@@ -27,54 +29,80 @@ async function api(path, body) {
 async function main() {
   const dry = !!args.dry;
   if (!dry && (!API || !TOKEN)) throw new Error('Λείπουν API_URL / SCANNER_TOKEN');
+
+  // Τι θα ελεγχθεί
+  let job = { kind: 'all', target: null, label: 'Έλεγχος', email: false };
+  let runId = 0, day = 'dry';
+  if (args.request) {
+    const c = await api('claim', {});
+    if (c.none) { console.log('Δεν υπάρχει αίτημα ελέγχου.'); return; }
+    job = { ...c, email: false };
+    ({ runId, day } = c);
+  }
   const config = dry
     ? { products: JSON.parse(readFileSync('data/products.json', 'utf8')), shops: JSON.parse(readFileSync('data/shops.json', 'utf8')), knownMatches: {} }
     : await api('config');
-  let shops = config.shops;
-  if (args.shop) shops = shops.filter(s => s.name.toLowerCase().includes(String(args.shop).toLowerCase()));
-  console.log(`Προϊόντα: ${config.products.length}, καταστήματα: ${shops.length}`);
-  const { runId, day } = dry ? { runId: 0, day: 'dry' } : await api('start', {});
-  const scanned = [];
-  const sourceStatus = {};
-  const retail = Object.fromEntries(config.products.map(p => [p.code, p.retailCents]));
-  const report = (label, r) => {
-    const below = r.items.filter(i => ['auto', 'confirmed'].includes(i.matchStatus) && i.priceCents < retail[i.productCode]).length;
-    console.log(`✔ ${label}: ${r.status}${r.note ? ` (${r.note})` : ''}, ${r.items.length} προϊόντα Orient, ${below} κάτω από λιανική`);
-  };
+  if (!dry && !args.request) { ({ runId, day } = await api('start', {})); job.email = !!args.nightly; }
+  console.log(`▶ ${job.label || job.kind}${job.target ? ` (${job.target})` : ''}`);
 
-  if (args.only !== 'marketplaces') {
-    const queue = [...shops];
-    await Promise.all(Array.from({ length: PARALLEL_SHOPS }, async () => {
-      while (queue.length) {
-        const shop = queue.shift();
-        let r;
-        try { r = await scanShop(shop, config.products, { knownMatches: config.knownMatches }); }
-        catch (e) { r = { status: 'error', note: String(e.message || e), items: [] }; }
-        report(shop.name, r);
-        if (!dry) await api('results', { day, source: 'eshop', shopId: shop.id, status: r.status, note: r.note, items: r.items });
-        if (r.status === 'ok') scanned.push({ source: 'eshop', shopId: shop.id });
-      }
-    }));
-  }
+  try {
+    let shops = config.shops;
+    if (args.shop) shops = shops.filter(s => s.name.toLowerCase().includes(String(args.shop).toLowerCase()));
+    if (job.kind === 'shop') shops = shops.filter(s => String(s.id) === String(job.target));
+    const model = job.kind === 'model' ? job.target : null;
+    // Σε έλεγχο ενός μοντέλου: αντιστοίχιση με όλο τον κατάλογο, κρατάμε μόνο το μοντέλο
+    const keep = items => (model ? items.filter(i => i.productCode === model) : items);
+    console.log(`Προϊόντα: ${config.products.length}, καταστήματα: ${shops.length}`);
+    const scanned = [];
+    const sourceStatus = {};
+    const retail = Object.fromEntries(config.products.map(p => [p.code, p.retailCents]));
+    const report = (label, r) => {
+      const below = r.items.filter(i => ['auto', 'confirmed'].includes(i.matchStatus) && i.priceCents < retail[i.productCode]).length;
+      console.log(`✔ ${label}: ${r.status}${r.note ? ` (${r.note})` : ''}, ${r.items.length} προϊόντα Orient, ${below} κάτω από λιανική`);
+    };
 
-  if (args.only !== 'eshops') {
-    for (const key of ['skroutz', 'bestprice']) {
-      let r;
-      try { r = await scanMarketplace(key, config.products, { knownMatches: config.knownMatches }); }
-      catch (e) { r = { status: 'error', note: String(e.message || e), items: [] }; }
-      report(key, r);
-      sourceStatus[key] = { status: r.status, note: r.note };
-      if (!dry && r.items.length) await api('results', { day, source: key, items: r.items });
-      if (r.status === 'ok') scanned.push({ source: key, shopId: null });
+    if (args.only !== 'marketplaces') {
+      const queue = [...shops];
+      await Promise.all(Array.from({ length: PARALLEL_SHOPS }, async () => {
+        while (queue.length) {
+          const shop = queue.shift();
+          let r;
+          // Σε έλεγχο μοντέλου, ένα μερικό αποτέλεσμα δεν πρέπει να συγκρίνεται με το συνολικό πλήθος του καταστήματος
+          const s = model ? { ...shop, lastCount: 0 } : shop;
+          try { r = await scanShop(s, config.products, { knownMatches: config.knownMatches }); }
+          catch (e) { r = { status: 'error', note: String(e.message || e), items: [] }; }
+          r.items = keep(r.items);
+          report(shop.name, r);
+          if (!dry) await api('results', { day, runId, label: shop.name, source: 'eshop', shopId: shop.id, status: r.status, note: r.note, items: r.items });
+          if (r.status === 'ok') scanned.push({ source: 'eshop', shopId: shop.id });
+        }
+      }));
     }
-  }
-  await closeBrowser();
-  if (dry) return;
 
-  const summary = await api('finish', { runId, day, scanned, sourceStatus });
-  const digest = buildDigest(summary);
-  console.log(`\n${digest.subject}`);
-  await sendDigest(digest);
+    if (args.only !== 'eshops' && job.kind !== 'shop') {
+      const products = model ? config.products.filter(p => p.code === model) : config.products;
+      for (const key of ['skroutz', 'bestprice']) {
+        let r;
+        try { r = await scanMarketplace(key, config.products, { knownMatches: config.knownMatches, queries: searchQueries(products) }); }
+        catch (e) { r = { status: 'error', note: String(e.message || e), items: [] }; }
+        r.items = keep(r.items);
+        report(key, r);
+        sourceStatus[key] = { status: r.status, note: r.note };
+        if (!dry) await api('results', { day, runId, label: key === 'skroutz' ? 'Skroutz' : 'BestPrice', source: key, status: r.status, note: r.note, items: r.items });
+        if (r.status === 'ok') scanned.push({ source: key, shopId: null });
+      }
+    }
+    await closeBrowser();
+    if (dry) return;
+
+    const summary = await api('finish', { runId, day, scanned, sourceStatus, productCode: model });
+    const digest = buildDigest(summary);
+    console.log(`\n${digest.subject}`);
+    if (job.email) await sendDigest(digest);
+  } catch (e) {
+    if (!dry && runId) await api('fail', { runId, note: String(e.message || e) }).catch(() => {});
+    throw e;
+  }
 }
 
 main().catch(async e => { console.error(e); await closeBrowser().catch(() => {}); process.exit(1); });

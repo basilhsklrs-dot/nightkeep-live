@@ -14,9 +14,66 @@ export const DEFAULT_TEMPLATE = {
 Με εκτίμηση,`,
 };
 
-export async function startRun(db, day, now) {
-  const r = await db.prepare('INSERT INTO runs (day, started_at) VALUES (?, ?) RETURNING id').bind(day, now).first();
+export async function startRun(db, day, now, { trigger = 'schedule', kind = 'all', target = null, label = 'Νυχτερινός έλεγχος' } = {}) {
+  const r = await db.prepare(`INSERT INTO runs (day, started_at, requested_at, status, trigger, kind, target, label)
+    VALUES (?, ?, ?, 'running', ?, ?, ?, ?) RETURNING id`).bind(day, now, now, trigger, kind, target, label).first();
   return r.id;
+}
+
+// ── Αιτήματα ελέγχου από την εφαρμογή ──
+const STALE_MS = 6 * 3600 * 1000;
+
+export async function requestScan(db, { kind = 'all', target = null }, now) {
+  if (!['all', 'shop', 'model'].includes(kind)) throw new Error('μη έγκυρο είδος ελέγχου');
+  let label = 'Όλα τα καταστήματα';
+  if (kind === 'shop') {
+    const s = await db.prepare("SELECT name FROM shops WHERE id = ? AND status = 'approved'").bind(+target).first();
+    if (!s) throw new Error('το κατάστημα δεν είναι ενεργό');
+    label = s.name; target = String(+target);
+  }
+  if (kind === 'model') {
+    const p = await db.prepare('SELECT name FROM products WHERE code = ? AND active = 1').bind(String(target)).first();
+    if (!p) throw new Error('άγνωστο μοντέλο');
+    label = `ORIENT ${p.name}`; target = String(target);
+  }
+  if (kind === 'all') target = null;
+  const dup = await db.prepare("SELECT id FROM runs WHERE status = 'queued' AND kind = ? AND COALESCE(target, '') = COALESCE(?, '')").bind(kind, target).first();
+  if (dup) return { id: dup.id, existed: true };
+  const r = await db.prepare(`INSERT INTO runs (status, trigger, kind, target, label, requested_at) VALUES ('queued', 'manual', ?, ?, ?, ?) RETURNING id`)
+    .bind(kind, target, label, now).first();
+  return { id: r.id };
+}
+
+export async function pendingRequests(db) {
+  return (await db.prepare("SELECT COUNT(*) AS n FROM runs WHERE status = 'queued'").first()).n;
+}
+
+// Ο scanner παίρνει το παλαιότερο αίτημα. Κολλημένοι έλεγχοι (>6 ώρες) σημειώνονται ως αποτυχημένοι.
+export async function claimRequest(db, day, now) {
+  const cutoff = new Date(Date.parse(now) - STALE_MS).toISOString();
+  await db.prepare("UPDATE runs SET status = 'failed', finished_at = ? WHERE status = 'running' AND started_at < ?").bind(now, cutoff).run();
+  const r = await db.prepare("SELECT id, kind, target, label FROM runs WHERE status = 'queued' ORDER BY id LIMIT 1").first();
+  if (!r) return null;
+  const upd = await db.prepare("UPDATE runs SET status = 'running', started_at = ?, day = ? WHERE id = ? AND status = 'queued' RETURNING id").bind(now, day, r.id).first();
+  return upd ? { runId: r.id, kind: r.kind, target: r.target, label: r.label, day } : null;
+}
+
+export async function addProgress(db, runId, entry) {
+  if (!runId) return;
+  const r = await db.prepare('SELECT progress_json FROM runs WHERE id = ?').bind(runId).first();
+  if (!r) return;
+  const list = r.progress_json ? JSON.parse(r.progress_json) : [];
+  list.push(entry);
+  await db.prepare('UPDATE runs SET progress_json = ? WHERE id = ?').bind(JSON.stringify(list), runId).run();
+}
+
+export async function failRun(db, runId, now, note) {
+  await db.prepare("UPDATE runs SET status = 'failed', finished_at = ?, summary_json = ? WHERE id = ?").bind(now, JSON.stringify({ error: note }), runId).run();
+}
+
+export async function listRuns(db, limit = 30) {
+  return (await db.prepare('SELECT id, day, kind, target, label, status, trigger, requested_at, started_at, finished_at, summary_json, progress_json FROM runs ORDER BY id DESC LIMIT ?').bind(limit).all()).results
+    .map(r => ({ ...r, summary: r.summary_json ? JSON.parse(r.summary_json) : null, progress: r.progress_json ? JSON.parse(r.progress_json) : [], summary_json: undefined, progress_json: undefined }));
 }
 
 export async function getScannerConfig(db) {
@@ -32,7 +89,7 @@ export async function getScannerConfig(db) {
 }
 
 // items: [{ url, title, priceCents, inStock, productCode, matchStatus, matchScore, candidates, merchant }]
-export async function ingestResults(db, { day, source = 'eshop', shopId = null, status = 'ok', note = '', items = [] }) {
+export async function ingestResults(db, { day, runId = null, label = null, source = 'eshop', shopId = null, status = 'ok', note = '', items = [] }) {
   const stmts = [];
   for (const it of items) {
     if (!it.url || !it.priceCents) continue;
@@ -52,18 +109,31 @@ export async function ingestResults(db, { day, source = 'eshop', shopId = null, 
     stmts.push(db.prepare('UPDATE shops SET last_scan_at = ?, last_scan_status = ?, last_scan_note = ? WHERE id = ?').bind(day, status, note, shopId));
   }
   if (stmts.length) await db.batch(stmts);
+  if (runId) {
+    const below = items.filter(i => ['auto', 'confirmed'].includes(i.matchStatus)).map(i => [i.productCode, i.priceCents]);
+    let belowCount = 0;
+    if (below.length) {
+      const codes = [...new Set(below.map(b => b[0]))];
+      const retail = Object.fromEntries((await db.prepare(`SELECT code, retail_cents FROM products WHERE code IN (${codes.map(() => '?').join(',')})`).bind(...codes).all()).results.map(p => [p.code, p.retail_cents]));
+      belowCount = below.filter(([c, p]) => retail[c] && p < retail[c]).length;
+    }
+    await addProgress(db, runId, { name: label || source, source, shopId, status, note, items: items.length, below: belowCount, at: new Date().toISOString() });
+  }
   return { stored: items.length };
 }
 
 // Ενημερώνει καταστάσεις αποκλίσεων και επιστρέφει τα δεδομένα για το πρωινό email.
 // scanned: [{ source, shopId }] που ελέγχθηκαν επιτυχώς σήμερα.
-export async function finishRun(db, { runId, day, now, scanned = [], sourceStatus = {} }) {
+export async function finishRun(db, { runId, day, now, scanned = [], sourceStatus = {}, productCode = null }) {
   const okShops = scanned.filter(s => s.shopId != null).map(s => s.shopId);
   const okSources = [...new Set(scanned.filter(s => s.shopId == null).map(s => s.source))];
   const stmts = [];
-  // Ό,τι δεν εμφανίστηκε σήμερα σε κατάστημα που ελέγχθηκε επιτυχώς → αφαιρέθηκε
-  if (okShops.length) stmts.push(db.prepare(`UPDATE listings SET gone = 1 WHERE last_seen < ? AND shop_id IN (${okShops.map(() => '?').join(',')})`).bind(day, ...okShops));
-  for (const src of okSources) stmts.push(db.prepare('UPDATE listings SET gone = 1 WHERE last_seen < ? AND source = ? AND shop_id IS NULL').bind(day, src));
+  // Ό,τι δεν εμφανίστηκε σήμερα σε κατάστημα που ελέγχθηκε επιτυχώς → αφαιρέθηκε.
+  // Σε έλεγχο ενός μοντέλου αφορά μόνο εκείνο το μοντέλο.
+  const scope = productCode ? ' AND product_code = ?' : '';
+  const scopeBind = productCode ? [productCode] : [];
+  if (okShops.length) stmts.push(db.prepare(`UPDATE listings SET gone = 1 WHERE last_seen < ? AND shop_id IN (${okShops.map(() => '?').join(',')})${scope}`).bind(day, ...okShops, ...scopeBind));
+  for (const src of okSources) stmts.push(db.prepare(`UPDATE listings SET gone = 1 WHERE last_seen < ? AND source = ? AND shop_id IS NULL${scope}`).bind(day, src, ...scopeBind));
   // Νέες αποκλίσεις
   stmts.push(db.prepare(`UPDATE listings SET below_since = ?, fixed_at = NULL WHERE below_since IS NULL AND gone = 0 AND match_status IN ${MATCHED}
     AND price_cents < (SELECT retail_cents FROM products p WHERE p.code = listings.product_code)`).bind(day));
@@ -84,7 +154,7 @@ export async function finishRun(db, { runId, day, now, scanned = [], sourceStatu
     day, newDeviations: deviations.filter(d => d.below_since === day), ongoing: deviations.filter(d => d.below_since !== day),
     fixed, pendingCount: pending, notScanned, shopsScanned: okShops.length,
   };
-  await db.prepare('UPDATE runs SET finished_at = ?, summary_json = ? WHERE id = ?')
+  await db.prepare("UPDATE runs SET status = 'done', finished_at = ?, summary_json = ? WHERE id = ?")
     .bind(now, JSON.stringify({ new: summary.newDeviations.length, ongoing: summary.ongoing.length, fixed: fixed.length, pending, notScanned }), runId).run();
   return summary;
 }
@@ -185,4 +255,45 @@ export async function listProducts(db) {
   return (await db.prepare(`SELECT p.*, (SELECT COUNT(*) FROM listings l WHERE l.product_code = p.code AND l.gone = 0 AND l.match_status IN ${MATCHED}) AS listings,
       (SELECT MIN(l.price_cents) FROM listings l WHERE l.product_code = p.code AND l.gone = 0 AND l.match_status IN ${MATCHED}) AS min_price
     FROM products p WHERE active = 1 ORDER BY category, name`).all()).results;
+}
+
+// ── Για την εφαρμογή ──
+export async function summary(db, day) {
+  const devs = await listDeviations(db, {});
+  const last = (await db.prepare("SELECT id, day, label, status, finished_at, summary_json FROM runs WHERE status IN ('done','failed') ORDER BY id DESC LIMIT 1").first());
+  const lastDay = last?.day || day;
+  const fixed = (await db.prepare('SELECT COUNT(*) AS n FROM listings WHERE fixed_at = ?').bind(lastDay).first()).n;
+  const pending = (await db.prepare("SELECT COUNT(*) AS n FROM listings WHERE match_status = 'pending' AND gone = 0").first()).n;
+  const shops = (await db.prepare("SELECT COUNT(*) AS n FROM shops WHERE status = 'approved'").first()).n;
+  const products = (await db.prepare('SELECT COUNT(*) AS n FROM products WHERE active = 1').first()).n;
+  const active = (await db.prepare("SELECT COUNT(*) AS n FROM runs WHERE status IN ('queued','running')").first()).n;
+  const byShop = {};
+  for (const d of devs) byShop[d.shop_name] = (byShop[d.shop_name] || 0) + 1;
+  return {
+    day, lastDay, deviations: devs.length, newToday: devs.filter(d => d.below_since === lastDay).length, fixed, pending, shops, products, activeScans: active,
+    lastRun: last ? { ...last, summary: last.summary_json ? JSON.parse(last.summary_json) : null, summary_json: undefined } : null,
+    top: devs.slice(0, 5), byShop: Object.entries(byShop).sort((a, b) => b[1] - a[1]),
+  };
+}
+
+const LISTING_COLS = `l.id, l.source, l.shop_id, l.merchant, l.url, l.title, l.price_cents, l.in_stock, l.product_code, l.match_status,
+  l.below_since, l.first_seen, l.last_seen, l.fixed_at, p.name AS product_name, p.category, p.retail_cents,
+  COALESCE(s.name, l.merchant) AS shop_name, s.email AS shop_email`;
+
+export async function shopDetail(db, id) {
+  const shop = await db.prepare('SELECT * FROM shops WHERE id = ?').bind(id).first();
+  if (!shop) throw new Error('δεν βρέθηκε');
+  const listings = (await db.prepare(`SELECT ${LISTING_COLS} FROM listings l LEFT JOIN products p ON p.code = l.product_code LEFT JOIN shops s ON s.id = l.shop_id
+    WHERE l.shop_id = ? AND l.gone = 0 AND l.match_status IN ${MATCHED} ORDER BY (l.price_cents - p.retail_cents) * 1.0 / p.retail_cents`).bind(id).all()).results;
+  return { shop, listings };
+}
+
+export async function productDetail(db, code) {
+  const product = await db.prepare('SELECT * FROM products WHERE code = ?').bind(code).first();
+  if (!product) throw new Error('δεν βρέθηκε');
+  const listings = (await db.prepare(`SELECT ${LISTING_COLS} FROM listings l JOIN products p ON p.code = l.product_code LEFT JOIN shops s ON s.id = l.shop_id
+    WHERE l.product_code = ? AND l.gone = 0 AND l.match_status IN ${MATCHED} ORDER BY l.price_cents`).bind(code).all()).results;
+  const hist = (await db.prepare(`SELECT h.day, MIN(h.price_cents) AS min_price FROM price_history h JOIN listings l ON l.id = h.listing_id
+    WHERE l.product_code = ? AND l.match_status IN ${MATCHED} GROUP BY h.day ORDER BY h.day`).bind(code).all()).results;
+  return { product, listings, history: hist };
 }
