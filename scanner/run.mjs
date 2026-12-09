@@ -72,7 +72,7 @@ async function main() {
           catch (e) { r = { status: 'error', note: String(e.message || e), items: [] }; }
           r.items = keep(r.items);
           report(shop.name, r);
-          if (!dry) await api('results', { day, runId, label: shop.name, source: 'eshop', shopId: shop.id, status: r.status, note: r.note, items: r.items });
+          if (!dry) await api('results', { day, runId, label: shop.name, source: 'eshop', shopId: shop.id, status: r.status, note: r.note, items: r.items, discovered: r.discovered || null });
           if (r.status === 'ok') scanned.push({ source: 'eshop', shopId: shop.id });
         }
       }));

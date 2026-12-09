@@ -141,3 +141,27 @@ export function nextPageUrl(html, currentUrl) {
   const url = href ? absUrl(href, currentUrl) : null;
   return url && url !== currentUrl ? url : null;
 }
+
+// Σελίδα ενός προϊόντος: JSON-LD → meta τιμής (og/product) → microdata → εμφανής τιμή.
+export function extractProductPage(html, url) {
+  const $ = cheerio.load(html);
+  const canon = canonicalUrl($('link[rel=canonical]').attr('href') || url, url) || canonicalUrl(url, url);
+  const ld = fromJsonLd($, url);
+  if (ld.length) return { ...ld[0], url: canon };
+  const title = ($('meta[property="og:title"]').attr('content') || $('h1').first().text() || $('title').text() || '').replace(/\s+/g, ' ').trim();
+  const metaPrice = $('meta[property="product:price:amount"], meta[property="og:price:amount"], meta[itemprop=price]').attr('content');
+  let priceCents = parsePriceToCents(metaPrice);
+  if (!priceCents) {
+    const $p = $('[itemprop=price]').first();
+    priceCents = parsePriceToCents($p.attr('content') || $p.text());
+  }
+  if (!priceCents) {
+    const $main = $('.product-info-main, .summary, #product, .product-info, .product-details, .product_info, main').first();
+    priceCents = priceOf($, ($main.length ? $main : $('body')).find('.price-new, .price-special, .special-price .price, ins .amount, .price, .product-price, .current-price, .actual-price'), false);
+  }
+  if (!title || !priceCents) return null;
+  const text = $('body').text();
+  const avail = $('meta[property="product:availability"], link[itemprop=availability], meta[itemprop=availability]').attr('content') || $('link[itemprop=availability]').attr('href') || '';
+  const inStock = /OutOfStock|out of stock|SoldOut/i.test(avail) ? false : (/InStock|in stock/i.test(avail) ? true : !OUT_OF_STOCK.test($('.stock, .availability, .product-stock').text()));
+  return { title, url: canon, priceCents, inStock };
+}

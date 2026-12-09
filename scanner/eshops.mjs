@@ -1,5 +1,6 @@
 // Έλεγχος ενός eshop: διαβάζει τη σελίδα Orient του καταστήματος και τις επόμενες σελίδες.
 import { politeFetch, renderPage } from './fetch.mjs';
+import { discoverShop } from './discover.mjs';
 import { extractListings, nextPageUrl } from './extract.mjs';
 import { matchListing } from '../shared/match.mjs';
 
@@ -73,6 +74,20 @@ export async function scanShop(shop, products, { knownMatches = {}, log = consol
     if (pages >= MAX_PAGES && url) { status = 'partial'; note = `έφτασε το όριο των ${MAX_PAGES} σελίδων`; }
     if (status !== 'ok') break;
   }
+  // Δεν υπάρχει / δεν δουλεύει η σελίδα λίστας → αυτόματη εύρεση (μενού, αναζήτηση, sitemap)
+  let discovered = null;
+  if (status !== 'blocked' && status !== 'partial' && ![...all.values()].some(i => /orient/i.test(i.title || ''))) {
+    log(`  ${shop.name}: αυτόματη εύρεση Orient…`);
+    discovered = await discoverShop(shop, { delays, log });
+    if (discovered.blocked) { status = 'blocked'; note = discovered.note; }
+    else if (discovered.items.length) {
+      all.clear();
+      for (const it of discovered.items) all.set(it.url, it);
+      status = discovered.partial ? 'partial' : 'ok';
+      note = discovered.via === 'listing' ? `νέα σελίδα λίστας: ${discovered.listingUrl}` : discovered.note;
+    } else if (discovered.error) { status = 'error'; note = discovered.note; }
+    else { status = 'empty'; note = discovered.note; }
+  }
   if (status === 'ok' && all.size === 0) { status = 'empty'; note = 'δεν βρέθηκαν προϊόντα'; }
   const items = classify([...all.values()], products, knownMatches);
   // Απότομη πτώση σε σχέση με τον προηγούμενο έλεγχο → πιθανό πρόβλημα του site, όχι πραγματική αφαίρεση προϊόντων
@@ -80,5 +95,5 @@ export async function scanShop(shop, products, { knownMatches = {}, log = consol
     status = 'partial';
     note = `βρέθηκαν ${items.length} προϊόντα έναντι ${shop.lastCount} την προηγούμενη φορά`;
   }
-  return { status, note, pages, items };
+  return { status, note, pages, items, discovered: discovered && !discovered.blocked && discovered.items.length ? { via: discovered.via, listingUrl: discovered.listingUrl || null, render: !!discovered.render } : null };
 }

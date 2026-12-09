@@ -89,8 +89,13 @@ export async function getScannerConfig(db) {
 }
 
 // items: [{ url, title, priceCents, inStock, productCode, matchStatus, matchScore, candidates, merchant }]
-export async function ingestResults(db, { day, runId = null, label = null, source = 'eshop', shopId = null, status = 'ok', note = '', items = [] }) {
+export async function ingestResults(db, { day, runId = null, label = null, source = 'eshop', shopId = null, status = 'ok', note = '', items = [], discovered = null }) {
   const stmts = [];
+  // Η αυτόματη εύρεση βρήκε σελίδα λίστας: την κρατάμε ώστε ο επόμενος έλεγχος να πάει κατευθείαν εκεί
+  if (shopId && discovered?.via === 'listing' && /^https?:\/\//.test(discovered.listingUrl || '')) {
+    stmts.push(db.prepare(`UPDATE shops SET listing_url = ?, config_json = ? WHERE id = ?`)
+      .bind(discovered.listingUrl, discovered.render ? JSON.stringify({ render: true }) : null, shopId));
+  }
   for (const it of items) {
     if (!it.url || !it.priceCents) continue;
     stmts.push(db.prepare(`INSERT INTO listings (source, shop_id, merchant, url, title, price_cents, in_stock, product_code, match_status, match_score, candidates, first_seen, last_seen, gone)
