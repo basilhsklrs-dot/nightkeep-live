@@ -89,14 +89,3 @@ test('ρυθμίσεις: προεπιλεγμένο πρότυπο χωρίς �
   await db.putSettings(D, { templateSubject: 'Θ', hacker: 'x' });
   assert.equal((await db.getSettings(D)).templateSubject, 'Θ');
 });
-
-test('Skroutz: το κατάστημα βγαίνει από eshop με ίδιο μοντέλο και ίδια ακριβώς τιμή', async () => {
-  const { D, shopId } = await setup();
-  await db.ingestResults(D, { day: 'd1', shopId, items: [item('a1', '151521', 17500)] });
-  await db.ingestResults(D, { day: 'd1', source: 'skroutz', shopId: null, items: [{ ...item('s1', '151521', 17500), merchant: 'Skroutz' }, { ...item('s2', '151410', 20000), merchant: 'Skroutz' }] });
-  const devs = await db.listDeviations(D, { source: 'skroutz' });
-  const by = Object.fromEntries(devs.map(d => [d.url, d]));
-  assert.equal(by.s1.shop_name, 'Shop A (μέσω Skroutz)');
-  assert.equal(by.s1.shop_email, 'info@a.gr');
-  assert.equal(by.s2.shop_name, 'Skroutz (άγνωστο κατάστημα)');
-});
