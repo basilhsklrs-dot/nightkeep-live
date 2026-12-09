@@ -33,3 +33,23 @@ test('Orient ως λέξη, όχι μέσα σε άλλες (oriente, orientatio
   const { orientLinks } = await import('../scanner/discover.mjs');
   assert.deepEqual(orientLinks('<a href="/tesori-d-oriente">Tesori d Oriente</a><a href="/brand/orient-bikes">Orient Bikes</a>', 'https://s.gr'), ['https://s.gr/brand/orient-bikes']);
 });
+
+test('classify: ανταλλακτικά, ηλεκτρικά και ύποπτα χαμηλές τιμές', async () => {
+  const { classify } = await import('../scanner/eshops.mjs');
+  const products = [
+    { code: '151001', name: 'INTRO 1.0 16sp.', retailCents: 45100 },
+    { code: '151002', name: 'TRICYCLE 24” e-bike 7sp (REAR BASKET)', retailCents: 293000 },
+    { code: '151003', name: 'TIGER 18”', retailCents: 13200 },
+  ];
+  const out = classify([
+    { title: 'AHEAD ΠΙΡΟΥΝΙ 28” ΑΛΟΥΜΙΝΙΟΥ ΓΙΑ ΠΟΔΗΛΑΤΑ ROAD ORIENT INTRO 1.0 GREY', url: 'a', priceCents: 5500 },
+    { title: 'ORIENT Tricycle', url: 'b', priceCents: 62900 },
+    { title: 'Παιδικό Ποδήλατο Orient Tiger 18″ Κόκκινο', url: 'c', priceCents: 4000 },
+    { title: 'Orient Tiger 18″', url: 'd', priceCents: 12900 },
+  ], products);
+  const by = Object.fromEntries(out.map(o => [o.url, o.matchStatus]));
+  assert.equal(by.a, undefined);
+  assert.equal(by.b, 'pending');
+  assert.equal(by.c, 'pending');
+  assert.equal(by.d, 'auto');
+});

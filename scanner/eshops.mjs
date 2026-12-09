@@ -3,17 +3,24 @@ import { politeFetch, renderPage } from './fetch.mjs';
 import { discoverShop } from './discover.mjs';
 import { extractListings, nextPageUrl } from './extract.mjs';
 import { matchListing } from '../shared/match.mjs';
+import { stripAccents } from '../shared/normalize.mjs';
 
 const MAX_PAGES = 40;
 
 // Μεταχειρισμένα / εκθεσιακά δεν συγκρίνονται με την προτεινόμενη λιανική καινούριου.
 export const USED = /μεταχειρισμ|used\b|second.?hand|ανακατασκευασμ|refurb/i;
 
+// Ανταλλακτικά/αξεσουάρ που αναφέρουν μοντέλο Orient στον τίτλο (π.χ. «πιρούνι για ποδήλατα Orient Intro»)
+export const PARTS = /πιρουν|\bfork\b|ανταλλακτ|για ποδηλατ|σαμπρελ|ελαστικ|\bσελα\b|καλαθ|\bβαση\b|σχαρα|φτερ(α|ο)\b/i;
+// Τιμή κάτω από το μισό της λιανικής: σχεδόν πάντα λάθος αντιστοίχιση ή μεταχειρισμένο → έλεγχος από τον χρήστη
+const SUSPECT_RATIO = 0.5;
+
 export function classify(items, products, knownMatches = {}) {
   const cache = new Map();
   const out = [];
   for (const it of items) {
     if (USED.test(it.title || '')) continue;
+    if (PARTS.test(stripAccents((it.title || '').toLowerCase()))) continue;
     const known = knownMatches[it.url];
     if (known) { // ο χρήστης έχει ήδη αποφασίσει για αυτό το link
       out.push({ ...it, productCode: known.code, matchStatus: known.status, matchScore: 1 });
@@ -21,6 +28,8 @@ export function classify(items, products, knownMatches = {}) {
     }
     const m = matchListing(it.title, products, cache);
     if (m.status === 'none') continue;
+    const retail = products.find(p => p.code === m.code)?.retailCents;
+    if (m.status === 'auto' && retail && it.priceCents && it.priceCents < retail * SUSPECT_RATIO) m.status = 'pending';
     out.push({ ...it, productCode: m.code, matchStatus: m.status, matchScore: m.score, candidates: m.candidates });
   }
   return out;

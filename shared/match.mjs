@@ -34,6 +34,7 @@ export function productFeatures(product) {
     if (!modelDone) f.model.push(tok);
   }
   if (!f.wheel && product.wheel) f.wheel = product.wheel;
+  if (toks.includes('ebike')) f.ebike = true;
   return f;
 }
 
@@ -76,7 +77,9 @@ export function matchListing(title, products, featCache = new Map()) {
     for (const v of f.variant) if (!t.set.has(v)) missing += SOFT.has(v) ? 0.5 : 1;
     if (f.wheel && !t.wheel) missing += 1;
     if (f.gender && !t.gender) missing += 1;
-    scored.push({ code: p.code, missing, extraSoft, modelLen: f.model.length });
+    // Ηλεκτρικό μοντέλο αλλά ο τίτλος δεν λέει «ηλεκτρικό»: μάλλον το απλό → μόνο για έλεγχο
+    const ebikeMissing = f.ebike && !t.set.has('ebike');
+    scored.push({ code: p.code, missing, extraSoft, modelLen: f.model.length, ebikeMissing });
   }
   if (!scored.length) return { code: null, score: 0, status: 'none', candidates: [] };
   // Προτιμάμε λιγότερα κενά και μετά πιο συγκεκριμένο όνομα μοντέλου
@@ -85,6 +88,7 @@ export function matchListing(title, products, featCache = new Map()) {
   const ties = scored.filter(s => s.missing === best.missing && s.modelLen === best.modelLen && s.extraSoft === best.extraSoft);
   const candidates = scored.slice(0, 5).map(s => s.code);
   const score = Math.max(0, 1 - best.missing * 0.25);
+  if (best.ebikeMissing) return { code: best.code, score: Math.min(score, 0.5), status: 'pending', candidates };
   if (best.missing <= 1 && ties.length === 1) return { code: best.code, score, status: 'auto', candidates };
   // Ισοβαθμία ανάμεσα σε μοντέλα με την ίδια προτεινόμενη λιανική (π.χ. boy/girl): η σύγκριση τιμής είναι ασφαλής
   if (best.missing <= 1 && ties.length > 1) {
