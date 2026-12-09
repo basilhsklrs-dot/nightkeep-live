@@ -48,9 +48,9 @@ export async function handle(request, env) {
     if (path === '/api/logout') return json({ ok: true }, 200, { 'set-cookie': logoutCookie });
 
     if (path.startsWith('/api/')) {
-      if (!(await isLoggedIn(env, request))) return json({ error: 'unauthorized' }, 401);
+      if (env.OPEN_ACCESS !== '1' && !(await isLoggedIn(env, request))) return json({ error: 'unauthorized' }, 401);
       const q = Object.fromEntries(url.searchParams);
-      if (path === '/api/me') return json({ ok: true, day });
+      if (path === '/api/me') return json({ ok: true, day, open: env.OPEN_ACCESS === '1' });
       if (path === '/api/deviations') return json(await db.listDeviations(D, q));
       if (path === '/api/pending') return json(await db.listPending(D));
       let m;

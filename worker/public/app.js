@@ -445,7 +445,8 @@ async function viewSettings(v) {
       <div class="actions"><button class="btn" id="shopImport">Προσθήκη</button></div></div>
     <div class="card glass"><h3>Εγκατάσταση εφαρμογής</h3><p>Στο κινητό: από το μενού του browser «Προσθήκη στην αρχική οθόνη». Στον υπολογιστή: το εικονίδιο εγκατάστασης στη γραμμή διευθύνσεων.</p>
       <div class="actions"><button class="btn" id="installBtn" ${deferredInstall ? '' : 'hidden'}>Εγκατάσταση</button></div></div>`;
-  $('#logout').addEventListener('click', async () => { await api('/api/logout'); showLogin(); });
+  if (openAccess) $('#logout').remove();
+  else $('#logout').addEventListener('click', async () => { await api('/api/logout'); showLogin(); });
   $('#tplForm').addEventListener('submit', async e => {
     e.preventDefault();
     state.settings = await api('/api/settings', { method: 'PUT', body: JSON.stringify({ templateSubject: $('#tplSubject').value, templateBody: $('#tplBody').value, signature: $('#tplSig').value }) });
@@ -558,4 +559,5 @@ async function start() {
   await refreshSummary();
   route();
 }
-api('/api/me').then(start).catch(() => showLogin());
+let openAccess = false;
+api('/api/me').then(me => { openAccess = !!me.open; return start(); }).catch(() => showLogin());

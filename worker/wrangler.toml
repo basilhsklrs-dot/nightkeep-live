@@ -6,6 +6,8 @@ workers_dev = true
 # Μόνο το scan.yml αυτού του repo (main) μπορεί να στέλνει αποτελέσματα (GitHub OIDC, χωρίς κλειδί)
 [vars]
 GITHUB_REPO = "basilhsklrs-dot/nightkeep-live"
+# Χωρίς κωδικό: η εφαρμογή ανοίγει απευθείας (απόφαση χρήστη 09/12). Για να ξαναμπεί κωδικός: "0".
+OPEN_ACCESS = "1"
 
 # Τα αρχεία της σελίδας ενσωματώνονται στο Worker (src/assets.generated.mjs, από το npm run build:worker)
 [build]
