@@ -80,8 +80,8 @@ export async function handle(request, env) {
   }
   if (env.STATIC) {
     const a = env.STATIC[path];
-    if (a) return new Response(a[0], { headers: { 'content-type': a[1], 'cache-control': 'no-cache', 'x-robots-tag': 'noindex',
-      'content-security-policy': "default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://cdn.sheetjs.com; worker-src blob: https://cdnjs.cloudflare.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://cdnjs.cloudflare.com https://cdn.sheetjs.com; frame-ancestors 'none'" } });
+    if (a) return new Response(a[2] === 'base64' ? Uint8Array.from(atob(a[0]), c => c.charCodeAt(0)) : a[0], { headers: { 'content-type': a[1], 'cache-control': a[2] === 'base64' ? 'public, max-age=86400' : 'no-cache', 'x-robots-tag': 'noindex',
+      'content-security-policy': "default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://cdn.sheetjs.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https://cdnjs.cloudflare.com https://cdn.sheetjs.com; frame-ancestors 'none'" } });
   }
   return new Response('Not found', { status: 404 });
 }
