@@ -1,5 +1,5 @@
 // Νυχτερινός έλεγχος. Τρέχει στο GitHub Actions.
-//   API_URL, SCANNER_TOKEN       → Cloudflare Worker
+//   API_URL → Cloudflare Worker. Ταυτοποίηση: GitHub OIDC (στο Actions) ή SCANNER_TOKEN (τοπικά)
 //   --nightly : πλήρης νυχτερινός έλεγχος (αποτελέσματα μόνο στην εφαρμογή, χωρίς email)
 //   --request : εκτελεί το παλαιότερο αίτημα «Έλεγχος τώρα» από την εφαρμογή (όλα / ένα eshop / ένα μοντέλο)
 //   --dry     : τοπική δοκιμή χωρίς API (διαβάζει data/products.json, data/shops.json)
@@ -9,16 +9,16 @@ import { scanShop } from './eshops.mjs';
 import { scanMarketplace, searchQueries } from './marketplaces.mjs';
 import { closeBrowser } from './fetch.mjs';
 import { buildDigest } from './digest.mjs';
+import { scannerToken } from './token.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).map(a => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v ?? true]; }));
 const API = process.env.API_URL?.replace(/\/$/, '');
-const TOKEN = process.env.SCANNER_TOKEN;
 const PARALLEL_SHOPS = 4;
 
 async function api(path, body) {
   const res = await fetch(`${API}/api/scanner/${path}`, {
     method: body === undefined ? 'GET' : 'POST',
-    headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+    headers: { authorization: `Bearer ${await scannerToken()}`, 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`API ${path}: HTTP ${res.status} ${await res.text()}`);
@@ -27,7 +27,7 @@ async function api(path, body) {
 
 async function main() {
   const dry = !!args.dry;
-  if (!dry && (!API || !TOKEN)) throw new Error('Λείπουν API_URL / SCANNER_TOKEN');
+  if (!dry && (!API || !(await scannerToken()))) throw new Error('Λείπει API_URL ή ταυτοποίηση (GitHub OIDC / SCANNER_TOKEN)');
 
   // Τι θα ελεγχθεί
   let job = { kind: 'all', target: null, label: 'Έλεγχος' };

@@ -6,6 +6,14 @@ on:
     - cron: '*/10 * * * *'   # κάθε 10' ελέγχει αν πατήθηκε «Έλεγχος τώρα» στην εφαρμογή
   workflow_dispatch:
 
+# Χωρίς αποθηκευμένα κλειδιά: το Worker αναγνωρίζει αυτό το workflow μέσω GitHub OIDC
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  API_URL: https://orient-price-monitor.basilhsklrs.workers.dev
+
 jobs:
   # Γρήγορος έλεγχος: υπάρχει αίτημα από την εφαρμογή; (μερικά δευτερόλεπτα)
   poll:
@@ -16,15 +24,13 @@ jobs:
     steps:
       - id: decide
         env:
-          API_URL: ${{ secrets.API_URL }}
-          SCANNER_TOKEN: ${{ secrets.SCANNER_TOKEN }}
           EVENT: ${{ github.event_name }}
           SCHEDULE: ${{ github.event.schedule }}
         run: |
           if [ "$EVENT" = "workflow_dispatch" ] || [ "$SCHEDULE" = "0 0 * * *" ]; then
             echo "mode=nightly" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          n=$(curl -sf -H "authorization: Bearer $SCANNER_TOKEN" "$API_URL/api/scanner/pending" | sed -E 's/.*"pending":([0-9]+).*/\1/' || echo 0)
+          n=$(curl -sf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=orient-price-monitor" | jq -r .value | xargs -I{} curl -sf -H "authorization: Bearer {}" "$API_URL/api/scanner/pending" | jq -r '.pending // 0' || echo 0)
           if [ "${n:-0}" -gt 0 ] 2>/dev/null; then echo "mode=request" >> "$GITHUB_OUTPUT"; else echo "mode=none" >> "$GITHUB_OUTPUT"; fi
 
   scan:
@@ -54,6 +60,3 @@ jobs:
             node scanner/run.mjs --request | tee /tmp/out.txt
             grep -q "Δεν υπάρχει αίτημα" /tmp/out.txt && break
           done
-        env:
-          API_URL: ${{ secrets.API_URL }}
-          SCANNER_TOKEN: ${{ secrets.SCANNER_TOKEN }}

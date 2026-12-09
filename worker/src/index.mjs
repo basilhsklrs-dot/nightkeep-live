@@ -21,7 +21,7 @@ export async function handle(request, env) {
 
     // ── Scanner (GitHub Actions) ──
     if (path.startsWith('/api/scanner/')) {
-      if (!isScanner(env, request)) return json({ error: 'unauthorized' }, 401);
+      if (!(await isScanner(env, request))) return json({ error: 'unauthorized' }, 401);
       if (path === '/api/scanner/config' && method === 'GET') return json(await db.getScannerConfig(D));
       if (path === '/api/scanner/start' && method === 'POST') return json({ runId: await db.startRun(D, day, now), day, kind: 'all' });
       if (path === '/api/scanner/pending' && method === 'GET') return json({ pending: await db.pendingRequests(D) });

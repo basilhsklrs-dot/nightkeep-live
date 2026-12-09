@@ -1,4 +1,6 @@
 // Απλή είσοδος με κωδικό: υπογεγραμμένο cookie (HMAC-SHA256), διάρκεια 30 ημέρες.
+import { verifyGithubOidc } from './oidc.mjs';
+
 const enc = new TextEncoder();
 const COOKIE = 'opm_session';
 const MAX_AGE = 30 * 24 * 3600;
@@ -41,9 +43,13 @@ export async function isLoggedIn(env, request, nowSec = Math.floor(Date.now() / 
   return safeEqual(sig, await hmac(sessionSecret(env), exp));
 }
 
-export function isScanner(env, request) {
+// Το scanner ταυτοποιείται είτε με SCANNER_TOKEN (τοπικές δοκιμές) είτε με GitHub OIDC token (GitHub Actions).
+export async function isScanner(env, request, opts = {}) {
   const h = request.headers.get('authorization') || '';
-  return !!env.SCANNER_TOKEN && safeEqual(h, `Bearer ${env.SCANNER_TOKEN}`);
+  if (env.SCANNER_TOKEN && safeEqual(h, `Bearer ${env.SCANNER_TOKEN}`)) return true;
+  const m = h.match(/^Bearer (.+)$/);
+  if (!m || !env.GITHUB_REPO) return false;
+  return !!(await verifyGithubOidc(m[1], { repo: env.GITHUB_REPO, ...opts }));
 }
 
 export const logoutCookie = `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;

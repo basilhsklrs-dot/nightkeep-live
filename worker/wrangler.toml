@@ -3,6 +3,10 @@ main = "src/main.mjs"
 compatibility_date = "2024-12-01"
 workers_dev = true
 
+# Μόνο το scan.yml αυτού του repo (main) μπορεί να στέλνει αποτελέσματα (GitHub OIDC, χωρίς κλειδί)
+[vars]
+GITHUB_REPO = "basilhsklrs-dot/nightkeep-live"
+
 # Τα αρχεία της σελίδας ενσωματώνονται στο Worker (src/assets.generated.mjs, από το npm run build:worker)
 [build]
 command = "node build-assets.mjs"
