@@ -151,7 +151,10 @@ export async function finishRun(db, { runId, day, now, scanned = [], sourceStatu
   const fixed = (await db.prepare(`SELECT l.*, p.name AS product_name, p.retail_cents, s.name AS shop_name FROM listings l
     LEFT JOIN products p ON p.code = l.product_code LEFT JOIN shops s ON s.id = l.shop_id WHERE l.fixed_at = ?`).bind(day).all()).results;
   const pending = (await db.prepare("SELECT COUNT(*) AS n FROM listings WHERE match_status = 'pending' AND gone = 0").first()).n;
-  const shops = (await db.prepare("SELECT id, name, last_scan_at, last_scan_status, last_scan_note FROM shops WHERE status = 'approved'").all()).results;
+  let shops = (await db.prepare("SELECT id, name, last_scan_at, last_scan_status, last_scan_note FROM shops WHERE status = 'approved'").all()).results;
+  // Έλεγχος ενός καταστήματος: τα υπόλοιπα δεν ήταν στο πρόγραμμα, άρα δεν είναι «μη ελεγμένα»
+  const run = runId ? await db.prepare('SELECT kind, target FROM runs WHERE id = ?').bind(runId).first() : null;
+  if (run?.kind === 'shop') shops = shops.filter(s => String(s.id) === String(run.target));
   const notScanned = shops.filter(s => s.last_scan_at !== day || !['ok'].includes(s.last_scan_status))
     .map(s => ({ name: s.name, status: s.last_scan_at === day ? s.last_scan_status : 'not_run', note: s.last_scan_note }));
   for (const [src, st] of Object.entries(sourceStatus)) if (st.status !== 'ok') notScanned.push({ name: src, status: st.status, note: st.note });
