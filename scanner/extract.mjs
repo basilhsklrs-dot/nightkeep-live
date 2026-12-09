@@ -18,6 +18,7 @@ export const ADAPTERS = [
   { name: 'prestashop16', card: '.ajax_block_product, .product_list .product-container', title: 'a.product-name', link: 'a.product-name, a.product_img_link', price: '.content_price .product-price, .content_price .price, .price.product-price' },
   { name: 'virtuemart', card: '.browse-view .product, .product.vertical-separator', title: '.catProductTitle a, h2 a, h3 a', link: '.catProductTitle a, h2 a, h3 a, a', price: '.PricesalesPrice .PricesalesPrice, .PricesalesPrice, .product-price' },
   { name: 'bootstrap-card', card: '.card.product', title: '.titlecard a, a.font-weight-bold', link: '.titlecard a, a.font-weight-bold', price: '.pricecard' },
+  { name: 'flosun', card: '.single-product', title: '.product-title a', link: '.product-title a', price: '.price-box .regular-price', firstText: true },
   { name: 'microdata', card: '[itemtype*="schema.org/Product"]', title: '[itemprop=name]', link: 'a[itemprop=url], a', price: '[itemprop=price]' },
 ];
 
