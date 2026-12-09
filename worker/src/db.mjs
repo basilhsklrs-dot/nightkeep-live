@@ -179,7 +179,34 @@ export async function listDeviations(db, { shopId, source, category, minPct } = 
       COALESCE(s.name, l.merchant) AS shop_name, s.email AS shop_email
     FROM listings l JOIN products p ON p.code = l.product_code LEFT JOIN shops s ON s.id = l.shop_id
     WHERE ${where.join(' AND ')} ORDER BY (p.retail_cents - l.price_cents) * 1.0 / p.retail_cents DESC`).bind(...binds).all()).results;
+  await attachLikelyShops(db, rows);
   return rows.map(r => ({ ...r, diff_cents: r.retail_cents - r.price_cents, diff_pct: Math.round((r.retail_cents - r.price_cents) * 1000 / r.retail_cents) / 10 }));
+}
+
+// Skroutz/BestPrice δείχνουν μόνο τη χαμηλότερη τιμή, όχι το κατάστημα (αυτό είναι στη σελίδα που μπλοκάρει).
+// Αν ένα eshop που ελέγχουμε απευθείας έχει το ίδιο μοντέλο στην ίδια ακριβώς τιμή, είναι σχεδόν σίγουρα αυτό.
+export async function attachLikelyShops(db, rows) {
+  const market = rows.filter(r => r.source !== 'eshop');
+  if (!market.length) return rows;
+  const codes = [...new Set(market.map(r => r.product_code))];
+  const shopRows = (await db.prepare(`SELECT l.product_code, l.price_cents, s.name, s.email
+    FROM listings l JOIN shops s ON s.id = l.shop_id
+    WHERE l.source = 'eshop' AND l.gone = 0 AND l.match_status IN ${MATCHED}
+      AND l.product_code IN (${codes.map(() => '?').join(',')})`).bind(...codes).all()).results;
+  for (const r of market) {
+    const hits = shopRows.filter(s => s.product_code === r.product_code && s.price_cents === r.price_cents);
+    const names = [...new Set(hits.map(h => h.name))];
+    r.likely_shops = names;
+    if (names.length === 1) {
+      r.shop_name = `${names[0]} (μέσω ${r.shop_name})`;
+      r.shop_email = hits[0].email || null;
+    } else if (names.length > 1) {
+      r.shop_name = `${r.shop_name}: ${names.join(' ή ')}`;
+    } else {
+      r.shop_name = `${r.shop_name} (άγνωστο κατάστημα)`;
+    }
+  }
+  return rows;
 }
 
 export async function listPending(db) {
@@ -301,6 +328,7 @@ export async function productDetail(db, code) {
   if (!product) throw new Error('δεν βρέθηκε');
   const listings = (await db.prepare(`SELECT ${LISTING_COLS} FROM listings l JOIN products p ON p.code = l.product_code LEFT JOIN shops s ON s.id = l.shop_id
     WHERE l.product_code = ? AND l.gone = 0 AND l.match_status IN ${MATCHED} ORDER BY l.price_cents`).bind(code).all()).results;
+  await attachLikelyShops(db, listings);
   const hist = (await db.prepare(`SELECT h.day, MIN(h.price_cents) AS min_price FROM price_history h JOIN listings l ON l.id = h.listing_id
     WHERE l.product_code = ? AND l.match_status IN ${MATCHED} GROUP BY h.day ORDER BY h.day`).bind(code).all()).results;
   return { product, listings, history: hist };
