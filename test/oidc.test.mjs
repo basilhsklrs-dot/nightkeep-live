@@ -31,7 +31,7 @@ test('δέχεται έγκυρο token του scan.yml στον main', async ()
 test('απορρίπτει fork, άλλο branch, άλλο workflow, pull_request, λήξη, λάθος audience', async () => {
   for (const over of [
     { repository: 'someone/nightkeep-live' }, { ref: 'refs/heads/dev' },
-    { workflow_ref: `${REPO}/.github/workflows/other.yml@refs/heads/main` }, { event_name: 'pull_request' },
+    { workflow_ref: `${REPO}/.github/workflows/other.yml@refs/heads/main` }, { event_name: 'pull_request' }, { event_name: 'push', ref: 'refs/heads/dev' },
     { exp: NOW - 1 }, { aud: 'other' }, { iss: 'https://evil.example' },
   ]) assert.equal(await check(await sign(over)), null, JSON.stringify(over));
 });

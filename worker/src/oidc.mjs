@@ -4,7 +4,7 @@
 export const OIDC_ISSUER = 'https://token.actions.githubusercontent.com';
 export const OIDC_AUDIENCE = 'orient-price-monitor';
 const JWKS_URL = `${OIDC_ISSUER}/.well-known/jwks`;
-const ALLOWED_EVENTS = new Set(['schedule', 'workflow_dispatch']);
+const ALLOWED_EVENTS = new Set(['schedule', 'workflow_dispatch', 'push']); // push μόνο στον main (ελέγχεται πιο κάτω)
 
 let jwksCache = { at: 0, keys: null };
 
