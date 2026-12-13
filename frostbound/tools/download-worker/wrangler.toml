@@ -1,0 +1,8 @@
+name = "frostbound-download"
+main = "worker.mjs"
+compatibility_date = "2024-12-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "APK"
+id = "bef8b250f04045d28ef06cc86c6fe643"
