@@ -23,9 +23,10 @@ ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground)
 const mixers = []; const fxs = [];
 const clipName = q.get('clip'); const clipT = parseFloat(q.get('t') || '0.3');
 
+const turn = q.get('turn') ? Math.PI : 0;
 function addChar(kind, x, z, rotY = 0, prop) {
   const c = art.character(kind);
-  c.root.position.set(x, 0, z); c.root.rotation.y = rotY; scene.add(c.root);
+  c.root.position.set(x, 0, z); c.root.rotation.y = rotY + turn; scene.add(c.root);
   if (prop) c.sockets.handR.add(art.prop(prop));
   const m = new THREE.AnimationMixer(c.root);
   const name = clipName && c.clips[clipName] ? clipName : 'Idle';
@@ -45,6 +46,15 @@ if (view === 'lineup') {
   addChar('hero', 0, 0, 0, 'torch');
   addChar('rival', 0.9, -0.4, -0.3, 'rivalBlade');
   camera.position.set(0.35, 1.75, 1.3); camera.lookAt(0.3, 1.7, 0);
+} else if (view === 'portrait') {
+  addChar('hero', 0, 0, 0.25, 'torch');
+  addChar('rival', 1.6, -2.4, -0.4, 'rivalBlade');
+  camera.position.set(0.1, 1.82, 0.75); camera.lookAt(0.25, 1.62, 0);
+} else if (view === 'back') {
+  // ήρωας από πίσω, όπως τον βλέπει η κάμερα του παιχνιδιού (κοιτάζει βόρεια)
+  addChar('hero', 0, 0, Math.PI, q.get('prop') || 'torch');
+  addChar('hero', -1.5, -3, Math.PI * 0.75, 'sword');
+  camera.position.set(0.3, 2.3, 3.6); camera.lookAt(0, 1.2, -1);
 } else if (view === 'clips') {
   const kind = q.get('kind') || 'hero';
   const c0 = art.character(kind);

@@ -1,5 +1,5 @@
 // Η εφαρμογή: οθόνες, βρόχος, είσοδος, ήχος, παύση/παρασκήνιο. Συνδέει προσομοίωση και προβολή.
-import { createRenderer, setupSun } from './render/renderer.js';
+import { createRenderer, setupSun, createFillLight } from './render/renderer.js';
 import { createWorldView } from './render/worldView.js';
 import { createHeroView } from './render/heroView.js';
 import { createGuardsView, createRivalView } from './render/npcView.js';
@@ -39,6 +39,7 @@ export async function startApp() {
   const art = await loadArtSafe((p) => screens.setLoading(p));
   const sky = art.sky(R.scene, R.renderer);
   const sun = setupSun(R.scene);
+  const fill = createFillLight(R.scene);
   const worldView = createWorldView(art, R.scene, game.flora);
   const vanView = createVanView(art, R.scene);
   const heroView = createHeroView(art, R.scene);
@@ -209,6 +210,8 @@ export async function startApp() {
     worldView.update(app.screen === 'paused' ? 0 : real, game, focus);
     if (app.screen === 'title' || app.screen === 'loading') rig.orbitVillage(real);
     else if (app.screen !== 'paused') rig.update(real, focus, game.inVehicle);
+    worldView.foliage.update(R.camera.position, { x: focus.x, y: focus.y + 1.5, z: focus.z });
+    fill.follow(R.camera.position, focus);
     sky.update(real, R.camera.position);
     sun.follow(focus.x, focus.y, focus.z);
     fx.update(app.screen === 'paused' ? 0 : (live ? simDt : real), R.camera.position);

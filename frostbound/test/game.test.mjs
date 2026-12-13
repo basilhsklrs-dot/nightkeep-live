@@ -156,3 +156,11 @@ test('terrain: ο ήρωας πατά στο έδαφος', () => {
   const g = newGame(); tp(g, 100, 0); run(g, 0.5);
   assert.ok(Math.abs(g.hero.y - heightAt(g.hero.x, g.hero.z)) < 0.05);
 });
+
+test('μήνυμα οδηγιών: κρύβεται νωρίτερα όταν ο ήρωας κινείται', () => {
+  const still = newGame(); still.message('δοκιμή'); run(still, 2.6);
+  assert.ok(still.msg, 'ακίνητος: μένει');
+  const g = newGame(); g.message('δοκιμή');
+  g.input.ay = 1; run(g, 2.6);
+  assert.equal(g.msg, null, 'σε κίνηση: έχει κρυφτεί');
+});

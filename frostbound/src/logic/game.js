@@ -1,6 +1,6 @@
 // Το παιχνίδι ως καθαρή προσομοίωση: ήρωας, βαν, φρουροί, Αντίπαλος, ναοί, συναγερμός.
 // Χωρίς three.js / DOM. Η προβολή διαβάζει την κατάσταση και ακούει τα γεγονότα (emit).
-import { SIM, HERO, ALARM, GUARD, VAN, RIVAL, WORLD, MESSAGE_TIME, TEMPLE } from './tuning.js';
+import { SIM, HERO, ALARM, GUARD, VAN, RIVAL, WORLD, MESSAGE_TIME, MESSAGE_MOVE, TEMPLE } from './tuning.js';
 import { createAlarm } from './alarm.js';
 import { createHero, placeHero, heroUpdate, heroPress, nearestTemple, heroStartBurn, cancelBurn } from './hero.js';
 import { initialGuards, guardsUpdate, updateActive, updateHunters, alertNearby, respawnGuard } from './guards.js';
@@ -301,7 +301,12 @@ export function createGame({ progress }) {
     g.time += dt;
     for (let i = pending.length - 1; i >= 0; i--) { pending[i].t -= dt; if (pending[i].t <= 0) { pending[i].fn(); pending.splice(i, 1); } }
     g.sealMsgT = Math.max(0, g.sealMsgT - dt);
-    if (g.msg) { g.msg.t -= dt; if (g.msg.t <= 0) g.msg = null; }
+    if (g.msg) {
+      g.msg.t -= dt; g.msg.age = (g.msg.age || 0) + dt;
+      // ο παίκτης κινείται: το μήνυμα διαβάστηκε, φεύγει νωρίτερα
+      if (g.hero.speed > 0.5 && g.msg.age > MESSAGE_MOVE.after) g.msg.t = Math.min(g.msg.t, MESSAGE_MOVE.rest);
+      if (g.msg.t <= 0) g.msg = null;
+    }
     seal.enabled = !g.gateOpen();
     updateVanSim(dt);
     heroUpdate(g, dt);

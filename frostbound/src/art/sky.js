@@ -2,8 +2,9 @@
 
 import * as THREE from 'three';
 import { SHARED } from './fx.js';
+import { CHAR_RIM } from './characters.js';
 
-export const FOG_COLOR = 0x2c3644;
+export const FOG_COLOR = 0x2e3e50;
 // ήλιος 12° πάνω από τον ορίζοντα, από τα νοτιοδυτικά (-x, +z)
 const EL = (12 * Math.PI) / 180;
 export const SUN_DIR = new THREE.Vector3(-Math.cos(EL) * Math.SQRT1_2, Math.sin(EL), Math.cos(EL) * Math.SQRT1_2).normalize();
@@ -65,10 +66,10 @@ export function createSky(scene, renderer) {
   dome.renderOrder = -1000;
   scene.add(dome);
 
-  const hemi = new THREE.HemisphereLight(0xa4b4cc, 0x1c2432, 1.5);
+  const hemi = new THREE.HemisphereLight(0xb2c8e2, 0x26303e, 1.5);
   hemi.name = 'skyHemi';
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffb98a, 1.45);
+  const sun = new THREE.DirectionalLight(0xffd2b4, 1.35);
   sun.name = 'sun';
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
@@ -78,8 +79,10 @@ export function createSky(scene, renderer) {
   sun.shadow.normalBias = 0.03;
   scene.add(sun);
   scene.add(sun.target);
-  // ψυχρό αντιφως από βορειοανατολικά για να μη χάνονται οι σιλουέτες
-  const rim = new THREE.DirectionalLight(0x8fb0e0, 0.7);
+  // ψυχρό αντίφως από βορειοανατολικά για να μη χάνονται οι σιλουέτες, και
+  // ψυχρό fresnel-περίγραμμα στους χαρακτήρες (ανεξάρτητο από τη γωνία της κάμερας)
+  const rim = new THREE.DirectionalLight(0x9ab8f0, 1.25);
+  CHAR_RIM.value.set(0x6f92c8);
   rim.name = 'rim';
   rim.position.set(40, 30, -40);
   scene.add(rim);

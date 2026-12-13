@@ -182,27 +182,87 @@ function cairn() {
 }
 
 // ---------------------------------------------------------------- ναοί-φυλακές
+// Πέτρινοι δόμοι: ένα χρώμα ανά τρίγωνο ανάλογα με το «κελί» του δόμου (σειρές row μ.,
+// μήκος len μ.), χιόνι στις οριζόντιες επιφάνειες. Γεωμετρία με υποδιαιρέσεις
+// ευθυγραμμισμένες στους δόμους (stoneBox), ώστε να διαβάζεται σαν χτιστή πέτρα.
+const STONES = [0x434a55, 0x4f5763, 0x3a4049, 0x58616e, 0x353a42, 0x4a525d];
+const hash1 = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const blocks = (row = 0.56, len = 0.48, snowNy = 0.7, pal = STONES) => (x, y, z, nx, ny, nz) => {
+  if (ny > snowNy) return PAL.snow;
+  if (ny < -0.5) return 0x22262d;
+  const r = Math.floor((y + 50) / row);
+  const side = Math.abs(nx) > Math.abs(nz) ? 1 : 0;
+  const u = side ? z : x;
+  const c = Math.floor((u + 50) / len + (r % 2) * 0.5);
+  const h = hash1(r * 31.7 + c * 17.3 + side * 5.1 + Math.sign(side ? nx : nz) * 2.3);
+  // λίγο χιόνι κολλημένο στις ακμές, πιο συχνά ψηλά
+  if (h > 0.93) return 0x9aa6b4;
+  return pal[Math.floor(h * pal.length) % pal.length];
+};
+function stoneBox(k, w, h, d, pos, { row = 0.56, len = 0.48, top = 1, color, rot } = {}) {
+  const g = new THREE.BoxGeometry(w, h, d, Math.max(1, Math.round(w / len)), Math.max(1, Math.round(h / row)), Math.max(1, Math.round(d / len)));
+  if (top !== 1) {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const f = 1 + (top - 1) * ((p.getY(i) + h / 2) / h);
+      p.setX(i, p.getX(i) * f); p.setZ(i, p.getZ(i) * f);
+    }
+  }
+  k.add(g, color || blocks(row, len), { pos, rot, perFace: true });
+}
+/** Χιονισμένη «κόρνα» πάνω σε ακμή από a ως b (λεπτό, ακανόνιστο κουτί). */
+function snowEdge(k, a, b, w = 0.22, h = 0.12) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
+  const len = A.distanceTo(B);
+  const g = new THREE.BoxGeometry(w, h, len, 1, 1, Math.max(1, Math.round(len / 0.8)));
+  jitter(g, 0.05, rng(Math.round(len * 100)), 0.6);
+  const m = new THREE.Matrix4().lookAt(A, B, new THREE.Vector3(0, 1, 0));
+  m.setPosition(A.clone().add(B).multiplyScalar(0.5));
+  k.add(g, PAL.snow, { matrix: m });
+}
+
 function templeBase(k, r) {
-  k.box(7, 0.6, 7, PAL.darkStone, [0, 0.3, 0]);
-  k.box(6.2, 0.5, 6.2, 0x181b20, [0, 0.85, 0]);
-  k.box(7.05, 0.06, 7.05, PAL.snow, [0, 0.62, 0]);
-  // σκαλοπάτια στο +z
-  k.box(2.4, 0.3, 0.8, PAL.darkStone, [0, 0.15, 3.9]);
+  stoneBox(k, 7, 0.6, 7, [0, 0.3, 0], { row: 0.3, len: 0.7 });
+  stoneBox(k, 6.2, 0.5, 6.2, [0, 0.85, 0], { row: 0.25, len: 0.62 });
+  // χιόνι που έχει μαζευτεί στις ακμές της βάσης
+  for (const s of [-1, 1]) {
+    snowEdge(k, [-3.45, 0.62, s * 3.4], [3.45, 0.62, s * 3.4], 0.3, 0.1);
+    snowEdge(k, [s * 3.4, 0.62, -3.45], [s * 3.4, 0.62, 3.45], 0.3, 0.1);
+  }
+  // σκαλοπάτια στο +z, πατημένο χιόνι στα πατήματα
+  stoneBox(k, 2.4, 0.3, 0.8, [0, 0.15, 3.9], { row: 0.3, len: 0.6 });
+  k.box(2.3, 0.04, 0.7, 0xcfd8e2, [0, 0.31, 3.9]);
   void r;
 }
 
 function cage(k, broken, r) {
   const bars = 12, rad = 1.5, h = 4;
+  const iron = 0x56606e;
   for (let i = 0; i < bars; i++) {
     const a = (i / bars) * Math.PI * 2;
     if (broken && (i === 1 || i === 2 || i === 7)) continue;
     const tilt = broken && i % 3 === 0 ? 0.35 : 0;
     const hh = broken && i % 2 ? h * (0.4 + r() * 0.4) : h;
-    k.box(0.07, hh, 0.07, PAL.iron, [Math.cos(a) * rad, 1.1 + hh / 2, Math.sin(a) * rad], { rot: [Math.sin(a) * tilt, 0, -Math.cos(a) * tilt], bucket: 'metal' });
-    if (!broken) spike(k, 0.05, 0.25, [Math.cos(a) * rad, 1.1 + h, Math.sin(a) * rad], [Math.cos(a) * 0.3, 1, Math.sin(a) * 0.3], PAL.iron, 'metal');
+    k.box(0.07, hh, 0.07, broken ? PAL.iron : iron, [Math.cos(a) * rad, 1.1 + hh / 2, Math.sin(a) * rad], { rot: [Math.sin(a) * tilt, 0, -Math.cos(a) * tilt], bucket: 'metal' });
+    if (!broken) spike(k, 0.05, 0.25, [Math.cos(a) * rad, 1.1 + h, Math.sin(a) * rad], [Math.cos(a) * 0.3, 1, Math.sin(a) * 0.3], 0x8a96a6, 'metal');
   }
   for (const y of broken ? [1.2] : [1.2, 2.9, 4.9]) {
-    k.add(new THREE.TorusGeometry(rad, 0.05, 4, bars), PAL.iron, { pos: [0, y, 0], rot: [Math.PI / 2, 0, 0], bucket: 'metal' });
+    k.add(new THREE.TorusGeometry(rad, 0.05, 4, bars), broken ? PAL.iron : iron, { pos: [0, y, 0], rot: [Math.PI / 2, 0, 0], bucket: 'metal' });
+  }
+}
+
+/** Σκαλισμένοι ρούνοι του Τάγματος (επινοημένοι): κάθετη σειρά από γραμμές που φέγγουν. */
+function runeColumn(k, pos, rotY, n, color, r) {
+  const base = mat4(pos, [0, rotY, 0]);
+  for (let i = 0; i < n; i++) {
+    const y = -i * 0.42;
+    const strokes = [[0, 0, 0.28, 0], [0.07, 0.05, 0.16, 0.7], [-0.07, -0.05, 0.16, -0.7]];
+    for (const [x, dy, len, ang] of strokes) {
+      if (r() < 0.25 && ang !== 0) continue;
+      const m = mat4([x, y + dy, 0], [0, 0, ang]);
+      k.add(new THREE.BoxGeometry(0.035, len, 0.03), color, { matrix: base.clone().multiply(m), bucket: 'glow' });
+    }
+    k.add(new THREE.BoxGeometry(0.16, 0.03, 0.03), color, { matrix: base.clone().multiply(mat4([0, y - 0.16, 0])), bucket: 'glow' });
   }
 }
 
@@ -211,27 +271,41 @@ function templePrison() {
   const r = rng(51);
   templeBase(k, r);
   const pillarH = 5.6;
+  const carve = 0xd0508f;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const p = [sx * 2.65, 1.1 + pillarH / 2, sz * 2.65];
-    k.box(0.95, pillarH, 0.95, PAL.darkStone, p, { taper: [0.85, 1] });
-    k.box(1.1, 0.3, 1.1, 0x1c2026, [p[0], 1.25, p[2]]);
-    k.box(0.86, 0.08, 0.86, PAL.snow, [p[0], 1.1 + pillarH + 0.02, p[2]]);
-    spike(k, 0.4, 1.5, [p[0], 1.1 + pillarH, p[2]], [0, 1, 0], PAL.darkStone, 'solid', 4);
+    stoneBox(k, 0.95, pillarH, 0.95, p, { top: 0.85, len: 0.48, row: 0.56 });
+    stoneBox(k, 1.15, 0.32, 1.15, [p[0], 1.26, p[2]], { row: 0.32, len: 0.58 });
+    k.box(0.86, 0.1, 0.86, PAL.snow, [p[0], 1.1 + pillarH + 0.03, p[2]]);
+    spike(k, 0.4, 1.5, [p[0], 1.1 + pillarH, p[2]], [0, 1, 0], 0x464e5a, 'solid', 4);
+    // χιόνι στη βάση της κολόνας, προς τον άνεμο
+    k.add(new THREE.DodecahedronGeometry(0.35, 0), PAL.snow, { pos: [p[0] + 0.3 * sx, 1.15, p[2] + 0.3 * sz], scale: [1.2, 0.35, 1.2] });
+    // ρούνοι στις δύο εξωτερικές όψεις
+    runeColumn(k, [p[0] + sx * 0.0, 4.9, p[2] + sz * 0.46], sz > 0 ? 0 : Math.PI, 5, carve, r);
+    runeColumn(k, [p[0] + sx * 0.46, 4.9, p[2]], sx > 0 ? Math.PI / 2 : -Math.PI / 2, 5, carve, r);
   }
-  // δοκάρια και πυραμιδοειδής στέγη
+  // δοκάρια (πέτρα) με χιόνι από πάνω
   const top = 1.1 + pillarH;
   for (const s of [-1, 1]) {
-    k.box(6.2, 0.6, 0.7, 0x16191e, [0, top - 0.3, s * 2.65]);
-    k.box(0.7, 0.6, 6.2, 0x16191e, [s * 2.65, top - 0.3, 0]);
+    stoneBox(k, 6.2, 0.6, 0.7, [0, top - 0.3, s * 2.65], { row: 0.3, len: 0.62 });
+    stoneBox(k, 0.7, 0.6, 6.2, [s * 2.65, top - 0.3, 0], { row: 0.3, len: 0.62 });
   }
-  const roof = new THREE.ConeGeometry(4.0, 2.6, 4, 1);
-  k.add(roof, (x, y, z, nx, ny) => (ny > 0.75 ? PAL.snow : 0x101216), { pos: [0, top + 1.3, 0], rot: [0, Math.PI / 4, 0] });
+  // πυραμιδοειδής στέγη από σχιστόπλακες, χιόνι στις ακμές και στο κάτω χείλος
+  const roof = new THREE.ConeGeometry(4.0, 2.6, 4, 4);
+  const slate = [0x2a2f37, 0x323843, 0x262a31, 0x3a414c];
+  k.add(roof, (x, y, z, nx, ny, nz, t) => (y > top + 2.0 || hash1(t * 3.1) > 0.8 ? PAL.snow : slate[Math.floor(hash1(t) * 4)]), { pos: [0, top + 1.3, 0], rot: [0, Math.PI / 4, 0], perFace: true });
+  const apex = [0, top + 2.6, 0];
+  const c = 4 * Math.SQRT1_2;
+  for (const [x, z] of [[c, c], [-c, c], [c, -c], [-c, -c]]) snowEdge(k, apex, [x * 1.01, top + 0.02, z * 1.01], 0.26, 0.14);
+  for (const [a, b] of [[[c, c], [-c, c]], [[-c, c], [-c, -c]], [[-c, -c], [c, -c]], [[c, -c], [c, c]]]) {
+    snowEdge(k, [a[0], top + 0.08, a[1]], [b[0], top + 0.08, b[1]], 0.3, 0.12);
+  }
   // οβελίσκος στην κορυφή
-  k.box(0.35, 1.2, 0.35, PAL.darkStone, [0, top + 2.9, 0], { taper: [0.3, 1] });
-  // σύμβολο του Τάγματος σκαλισμένο στα 4 δοκάρια
+  k.box(0.35, 1.2, 0.35, 0x464e5a, [0, top + 2.9, 0], { taper: [0.3, 1] });
+  // σύμβολο του Τάγματος σκαλισμένο στα 4 δοκάρια (φωτεινό)
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2;
-    orderSigil(k, 0.32, [Math.sin(a) * 3.02, top - 0.3, Math.cos(a) * 3.02], a, PAL.order, 'glow');
+    orderSigil(k, 0.38, [Math.sin(a) * 3.02, top - 0.3, Math.cos(a) * 3.02], a, 0xff5cb0, 'glow');
   }
   cage(k, false, r);
   // χλωμό γαλάζιο φως μέσα στο κλουβί
@@ -255,15 +329,17 @@ function templePrison() {
 function templeBurned() {
   const k = new Kit();
   const r = rng(77);
-  const charred = 0x0a0a0b;
-  k.box(7, 0.6, 7, charred, [0, 0.3, 0]);
-  k.box(6.2, 0.5, 6.2, 0x0e0f11, [0, 0.85, 0]);
-  k.box(2.4, 0.3, 0.8, charred, [0, 0.15, 3.9]);
+  const charred = 0x16171a;
+  const CHAR = [0x1a1b1f, 0x222429, 0x141518, 0x2a2c31, 0x1e1f23];
+  const burnt = (row, len) => blocks(row, len, 0.75, CHAR);
+  stoneBox(k, 7, 0.6, 7, [0, 0.3, 0], { row: 0.3, len: 0.7, color: burnt(0.3, 0.7) });
+  stoneBox(k, 6.2, 0.5, 6.2, [0, 0.85, 0], { row: 0.25, len: 0.62, color: burnt(0.25, 0.62) });
+  stoneBox(k, 2.4, 0.3, 0.8, [0, 0.15, 3.9], { row: 0.3, len: 0.6, color: burnt(0.3, 0.6) });
   const heights = [2.6, 1.4, 3.4, 0.9];
   let i = 0;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const h = heights[i++];
-    k.box(0.95, h, 0.95, charred, [sx * 2.65, 1.1 + h / 2, sz * 2.65], { rot: [(r() - 0.5) * 0.15, 0, (r() - 0.5) * 0.15] });
+    stoneBox(k, 0.95, h, 0.95, [sx * 2.65, 1.1 + h / 2, sz * 2.65], { rot: [(r() - 0.5) * 0.15, 0, (r() - 0.5) * 0.15], color: burnt(0.56, 0.48) });
     k.add(new THREE.ConeGeometry(0.55, 0.5, 4), charred, { pos: [sx * 2.65, 1.1 + h + 0.2, sz * 2.65], rot: [r(), 0, r()] });
   }
   // πεσμένες κολόνες και στέγη
@@ -438,39 +514,67 @@ function logoTexture() {
 
 function van() {
   const k = new Kit();
-  const body = 0x0d0e10, trim = 0x2a2d33;
+  // μαύρο, αλλά μεταλλικό (γυαλίζει) με ασημί ακμές, ώστε να διαβάζεται ο όγκος
+  const body = 0x15171b, trim = 0x8a96a6, chrome = 0xc4ccd6;
   // κάτω πλαίσιο, καρότσα, καμπίνα, καπό
   k.box(1.9, 0.25, 4.9, 0x08090a, [0, 0.5, 0]);
-  k.box(2.0, 1.85, 4.1, body, [0, 1.48, -0.45]);
-  k.box(2.0, 0.85, 0.9, body, [0, 0.98, 2.05], { taper: [0.96, 1, 0.9, 1] });
-  // παρμπρίζ (κεκλιμένο)
-  k.box(1.86, 0.95, 0.06, PAL.glass, [0, 1.88, 1.66], { rot: [-0.32, 0, 0], bucket: 'glass' });
-  k.box(1.96, 0.9, 0.3, body, [0, 1.87, 1.52], { rot: [-0.32, 0, 0] });
-  // πλαϊνά τζάμια καμπίνας
-  for (const s of [-1, 1]) k.box(0.04, 0.6, 0.85, PAL.glass, [s * 1.005, 1.95, 1.0], { bucket: 'glass' });
+  k.box(2.0, 1.85, 4.1, body, [0, 1.48, -0.45], { bucket: 'metal' });
+  k.box(2.0, 0.85, 0.9, body, [0, 0.98, 2.05], { taper: [0.96, 1, 0.9, 1], bucket: 'metal' });
+  // παρμπρίζ (κεκλιμένο) με λάμψεις
+  k.box(1.86, 0.95, 0.06, 0x1e2c3c, [0, 1.88, 1.66], { rot: [-0.32, 0, 0], bucket: 'glass' });
+  k.box(1.96, 0.9, 0.3, body, [0, 1.87, 1.52], { rot: [-0.32, 0, 0], bucket: 'metal' });
+  for (const [x, w] of [[-0.45, 0.12], [-0.25, 0.05], [0.5, 0.08]]) k.box(w, 0.9, 0.02, 0x6a86a6, [x, 1.89, 1.7], { rot: [-0.32, 0, 0.45], bucket: 'glass' });
+  // πλαϊνά τζάμια καμπίνας, πίσω τζάμια στις πόρτες
+  for (const s of [-1, 1]) {
+    k.box(0.04, 0.6, 0.85, 0x1e2c3c, [s * 1.005, 1.95, 1.0], { bucket: 'glass' });
+    k.box(0.02, 0.6, 0.06, 0x6a86a6, [s * 1.02, 1.95, 0.85], { rot: [0.5, 0, 0], bucket: 'glass' });
+    k.box(0.75, 0.5, 0.04, 0x1e2c3c, [s * 0.45, 1.95, -2.5], { bucket: 'glass' });
+    k.box(0.06, 0.5, 0.02, 0x6a86a6, [s * 0.45 + 0.15, 1.95, -2.525], { rot: [0, 0, 0.5], bucket: 'glass' });
+  }
+  // ασημί ακμές: κάθετες γωνίες, γραμμή μέσης, κορνίζες
+  for (const s of [-1, 1]) {
+    for (const z of [-2.5, 1.6]) k.box(0.05, 1.85, 0.05, trim, [s * 1.0, 1.48, z], { bucket: 'metal' });
+    k.box(0.03, 0.05, 4.95, trim, [s * 1.01, 0.97, -0.05], { bucket: 'metal' });
+    k.box(0.04, 0.04, 4.1, trim, [s * 1.0, 2.4, -0.45], { bucket: 'metal' });
+  }
+  k.box(2.0, 0.04, 0.04, trim, [0, 2.4, -2.5], { bucket: 'metal' });
+  k.box(2.0, 0.04, 0.04, trim, [0, 0.58, -2.5], { bucket: 'metal' });
   // σκουριά / φθορά
   const r = rng(13);
   for (let i = 0; i < 10; i++) {
     const s = r() < 0.5 ? -1 : 1;
-    k.box(0.02, 0.1 + r() * 0.25, 0.1 + r() * 0.4, 0x2a1a12, [s * 1.006, 0.7 + r() * 0.5, -2.3 + r() * 4]);
+    k.box(0.02, 0.1 + r() * 0.25, 0.1 + r() * 0.4, 0x3a2216, [s * 1.006, 0.7 + r() * 0.5, -2.3 + r() * 4]);
   }
-  // προφυλακτήρες, μάσκα, καθρέφτες
-  k.box(2.05, 0.2, 0.15, trim, [0, 0.62, 2.52], { bucket: 'metal' });
-  k.box(2.05, 0.2, 0.15, trim, [0, 0.62, -2.52], { bucket: 'metal' });
+  // προφυλακτήρες (χρώμιο), μάσκα, καθρέφτες
+  k.box(2.05, 0.2, 0.15, chrome, [0, 0.62, 2.52], { bucket: 'metal' });
+  k.box(2.05, 0.2, 0.15, chrome, [0, 0.62, -2.52], { bucket: 'metal' });
   k.box(1.2, 0.35, 0.04, 0x050506, [0, 1.05, 2.51]);
-  for (let i = 0; i < 4; i++) k.box(1.1, 0.025, 0.05, trim, [0, 0.93 + i * 0.08, 2.52], { bucket: 'metal' });
-  for (const s of [-1, 1]) k.box(0.08, 0.22, 0.14, trim, [s * 1.12, 1.95, 1.45]);
-  // πίσω πόρτες και φανάρια
+  for (let i = 0; i < 4; i++) k.box(1.1, 0.025, 0.05, chrome, [0, 0.93 + i * 0.08, 2.52], { bucket: 'metal' });
+  for (const s of [-1, 1]) {
+    k.box(0.28, 0.035, 0.035, trim, [s * 1.12, 1.78, 1.5], { bucket: 'metal' });
+    k.box(0.07, 0.3, 0.18, body, [s * 1.27, 1.92, 1.48], { bucket: 'metal' });
+    k.box(0.02, 0.26, 0.15, 0x7a96b6, [s * 1.27, 1.92, 1.385], { rot: [0, s * 0.3, 0], bucket: 'glass' });
+  }
+  // πίσω πόρτες: αρμός, χερούλια, πινακίδα, σκάλα, φανάρια
   k.box(0.03, 1.6, 0.03, 0x050506, [0, 1.45, -2.51]);
+  for (const s of [-1, 1]) k.box(0.04, 0.16, 0.04, chrome, [s * 0.1, 1.4, -2.53], { bucket: 'metal' });
+  k.box(0.5, 0.14, 0.02, 0xcfd6de, [0, 0.62, -2.6]);
+  for (let i = 0; i < 5; i++) k.box(0.36, 0.03, 0.04, trim, [0.62, 0.9 + i * 0.3, -2.55], { bucket: 'metal' });
+  for (const s of [-1, 1]) k.box(0.03, 1.4, 0.04, trim, [0.62 + s * 0.18, 1.5, -2.55], { bucket: 'metal' });
   for (const s of [-1, 1]) k.box(0.18, 0.3, 0.04, 0xb01010, [s * 0.85, 1.1, -2.51], { bucket: 'glow' });
   // καρφιά στον μπροστινό προφυλακτήρα (γιατί black metal)
   for (let i = 0; i < 6; i++) spike(k, 0.03, 0.14, [-0.75 + i * 0.3, 0.62, 2.6], [0, 0, 1], PAL.steel, 'metal');
   // σχάρα οροφής με χιόνι
   k.box(1.7, 0.06, 3.3, trim, [0, 2.45, -0.6], { bucket: 'metal' });
-  const snowTop = new THREE.BoxGeometry(1.95, 0.16, 3.9, 4, 1, 6);
-  jitter(snowTop, 0.08, r, 0.8);
-  k.add(snowTop, PAL.snow, { pos: [0, 2.48, -0.45] });
-  k.box(1.9, 0.08, 0.7, PAL.snow, [0, 1.44, 2.05]);
+  const snowTop = new THREE.BoxGeometry(1.98, 0.2, 4.0, 4, 1, 6);
+  jitter(snowTop, 0.1, r, 0.8);
+  k.add(snowTop, PAL.snow, { pos: [0, 2.5, -0.45] });
+  // χιόνι που κρέμεται από τις άκρες της οροφής, στο καπό και στους προφυλακτήρες
+  for (const s of [-1, 1]) snowEdge(k, [s * 0.98, 2.41, -2.4], [s * 0.98, 2.41, 1.4], 0.16, 0.12);
+  snowEdge(k, [-0.95, 2.41, -2.48], [0.95, 2.41, -2.48], 0.14, 0.12);
+  k.box(1.9, 0.1, 0.75, PAL.snow, [0, 1.45, 2.05]);
+  snowEdge(k, [-0.95, 0.74, -2.55], [0.95, 0.74, -2.55], 0.14, 0.07);
+  snowEdge(k, [-0.95, 0.74, 2.55], [0.95, 0.74, 2.55], 0.14, 0.07);
   const g = k.build({ name: 'van', shadow: true });
 
   // λογότυπο στις δύο πλευρές
@@ -489,8 +593,18 @@ function van() {
   // τροχοί με αλυσίδες (κύλιση γύρω από X, στροφή γύρω από Y → order 'YXZ')
   const wk = new Kit();
   const tire = new THREE.CylinderGeometry(0.43, 0.43, 0.32, 12);
-  wk.add(tire, 0x0a0a0a, { rot: [0, 0, Math.PI / 2] });
-  wk.add(new THREE.CylinderGeometry(0.24, 0.24, 0.34, 6), 0x3a3f48, { rot: [0, 0, Math.PI / 2], bucket: 'metal' });
+  wk.add(tire, (x, y, z, nx) => (Math.abs(nx) > 0.5 ? 0x141518 : 0x1e2024), { rot: [0, 0, Math.PI / 2] });
+  // ζάντες: ασημένιο δαχτυλίδι, πέντε ακτίνες, πλήμνη
+  wk.add(new THREE.CylinderGeometry(0.25, 0.25, 0.34, 10), 0x2a2e35, { rot: [0, 0, Math.PI / 2], bucket: 'metal' });
+  wk.add(new THREE.TorusGeometry(0.24, 0.03, 4, 10), 0xc4ccd6, { pos: [0.17, 0, 0], rot: [0, Math.PI / 2, 0], bucket: 'metal' });
+  wk.add(new THREE.TorusGeometry(0.24, 0.03, 4, 10), 0xc4ccd6, { pos: [-0.17, 0, 0], rot: [0, Math.PI / 2, 0], bucket: 'metal' });
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      wk.box(0.03, 0.2, 0.045, 0xaab4c0, [sx * 0.172, Math.cos(a) * 0.11, Math.sin(a) * 0.11], { rot: [a, 0, 0], bucket: 'metal' });
+    }
+    wk.add(new THREE.CylinderGeometry(0.06, 0.07, 0.04, 6), 0xd8dee6, { pos: [sx * 0.18, 0, 0], rot: [0, 0, Math.PI / 2], bucket: 'metal' });
+  }
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     wk.box(0.34, 0.03, 0.05, 0x8a97a8, [0, Math.cos(a) * 0.435, Math.sin(a) * 0.435], { rot: [a, 0, 0], bucket: 'metal' });
@@ -511,9 +625,11 @@ function van() {
   }
   // πόρτα οδηγού (+x), μεντεσές μπροστά
   const dk = new Kit();
-  dk.box(0.06, 1.0, 0.95, body, [0, 1.05, -0.475]);
-  dk.box(0.05, 0.6, 0.8, PAL.glass, [0.01, 1.92, -0.45], { bucket: 'glass' });
-  dk.box(0.04, 0.04, 0.2, trim, [0.04, 1.35, -0.8], { bucket: 'metal' });
+  dk.box(0.06, 1.0, 0.95, body, [0, 1.05, -0.475], { bucket: 'metal' });
+  dk.box(0.05, 0.6, 0.8, 0x1e2c3c, [0.01, 1.92, -0.45], { bucket: 'glass' });
+  dk.box(0.02, 0.6, 0.06, 0x6a86a6, [0.04, 1.92, -0.6], { rot: [0.5, 0, 0], bucket: 'glass' });
+  dk.box(0.04, 0.04, 0.2, chrome, [0.04, 1.35, -0.8], { bucket: 'metal' });
+  dk.box(0.03, 0.03, 0.95, trim, [0.035, 1.6, -0.475], { bucket: 'metal' });
   const door = dk.build({ name: 'doorPanel', shadow: true });
   const doorL = new THREE.Group();
   doorL.name = 'doorL';

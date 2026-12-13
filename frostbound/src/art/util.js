@@ -41,7 +41,7 @@ export function mat4(pos = [0, 0, 0], rot = [0, 0, 0], scl = [1, 1, 1]) {
 }
 
 /** Μη-indexed γεωμετρία με position/normal/color (και τίποτα άλλο), για merge. */
-export function prep(geo, color, matrix) {
+export function prep(geo, color, matrix, perFace = false) {
   let g = geo.index ? geo.toNonIndexed() : geo.clone();
   geo.dispose();
   for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k);
@@ -49,7 +49,18 @@ export function prep(geo, color, matrix) {
   g.computeVertexNormals();
   const n = g.attributes.position.count;
   const col = new Float32Array(n * 3);
-  if (typeof color === 'function') {
+  if (typeof color === 'function' && perFace) {
+    // ένα χρώμα ανά τρίγωνο, από το κέντρο του (για πέτρινους όγκους, χιόνι σε ακμές)
+    const pos = g.attributes.position;
+    const nor = g.attributes.normal;
+    for (let t = 0; t < n; t += 3) {
+      const cx = (pos.getX(t) + pos.getX(t + 1) + pos.getX(t + 2)) / 3;
+      const cy = (pos.getY(t) + pos.getY(t + 1) + pos.getY(t + 2)) / 3;
+      const cz = (pos.getZ(t) + pos.getZ(t + 1) + pos.getZ(t + 2)) / 3;
+      _c.set(color(cx, cy, cz, nor.getX(t), nor.getY(t), nor.getZ(t), t / 3));
+      for (let k = 0; k < 3; k++) { col[(t + k) * 3] = _c.r; col[(t + k) * 3 + 1] = _c.g; col[(t + k) * 3 + 2] = _c.b; }
+    }
+  } else if (typeof color === 'function') {
     const pos = g.attributes.position;
     const nor = g.attributes.normal;
     for (let i = 0; i < n; i++) {
@@ -95,8 +106,8 @@ export function material(kind) {
   let m;
   switch (kind) {
     case 'glow': m = new THREE.MeshBasicMaterial({ vertexColors: true }); break;
-    case 'glass': m = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x6a7a90, flatShading: true }); break;
-    case 'metal': m = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 50, specular: 0x8899aa, flatShading: true }); break;
+    case 'glass': m = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 120, specular: 0xb8cce8, emissive: 0x0a1018, flatShading: true }); break;
+    case 'metal': m = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: 0xa0b0c4, flatShading: true }); break;
     case 'skinned': m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }); break;
     case 'skinnedGlow': m = new THREE.MeshBasicMaterial({ vertexColors: true }); break;
     default: m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
@@ -112,9 +123,9 @@ export function material(kind) {
  */
 export class Kit {
   constructor() { this.b = {}; }
-  add(geo, color, { pos, rot, scale, bucket = 'solid', matrix } = {}) {
+  add(geo, color, { pos, rot, scale, bucket = 'solid', matrix, perFace = false } = {}) {
     const m = matrix || mat4(pos, rot, scale ?? 1);
-    (this.b[bucket] ||= []).push(prep(geo, color, m));
+    (this.b[bucket] ||= []).push(prep(geo, color, m, perFace));
     return this;
   }
   box(w, h, d, color, pos, opt = {}) {

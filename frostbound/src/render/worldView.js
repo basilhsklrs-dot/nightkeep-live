@@ -4,6 +4,7 @@ import { heightAt, ICE_Y } from '../world/terrain.js';
 import { LOC, PATHS, PATH_WIDTH, HOUSES, FENCES, SIGNPOSTS, TEMPLES, TEMPLE_IDS, CASTLE, castleWalls, MOUNTAINS } from '../logic/layout.js';
 import { TEMPLE } from '../logic/tuning.js';
 import { bakeStatic } from './bake.js';
+import { createFoliageFade } from './foliageFade.js';
 
 function terrainMesh(mat) {
   const size = 400, seg = 110;
@@ -90,9 +91,14 @@ export function createWorldView(art, scene, flora) {
 
   // Δέντρα, ξερά δέντρα, βράχοι (instanced, σε κομμάτια)
   const withY = (t) => ({ x: t.x, y: heightAt(t.x, t.z), z: t.z, rotY: t.rotY, scale: t.scale, variant: t.variant });
+  const pineMeshes = [];
   for (const [name, list, cell] of [['pine', flora.pines, 170], ['deadTree', flora.dead, 400], ['rock', flora.rocks, 400]]) {
-    for (const part of chunked(list.map(withY), cell)) { const o = art.instanced(name, part); fixBounds(o); root.add(o); }
+    for (const part of chunked(list.map(withY), cell)) {
+      const o = art.instanced(name, part); fixBounds(o); root.add(o);
+      if (name === 'pine') o.traverse((m) => { if (m.isInstancedMesh) pineMeshes.push(m); });
+    }
   }
+  const foliage = createFoliageFade(root, flora.pines.map(withY), pineMeshes);
 
   // Στατικά κτίρια → συγχώνευση ανά περιοχή
   const place = (o, x, z, rotY = 0, y = heightAt(x, z)) => { o.position.set(x, y, z); o.rotation.y = rotY; return o; };
@@ -177,7 +183,7 @@ export function createWorldView(art, scene, flora) {
 
   let flick = 0;
   return {
-    root, temples,
+    root, temples, foliage,
     /** Συγχρονισμός με την κατάσταση της προσομοίωσης. */
     update(dt, g, focus) {
       flick += dt;

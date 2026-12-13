@@ -4,7 +4,7 @@
 
 | Αρχείο | Πηγή | Δημιουργός | Άδεια |
 |---|---|---|---|
-| three.js (βιβλιοθήκη, μαζί με `examples/jsm`: SkeletonUtils, BufferGeometryUtils, GLTFLoader) | https://threejs.org | three.js authors | MIT |
+| three.js (βιβλιοθήκη, μαζί με `examples/jsm`: SkeletonUtils, BufferGeometryUtils, TessellateModifier, GLTFLoader) | https://threejs.org | three.js authors | MIT |
 
 ## Assets που παράγονται με κώδικα (χωρίς εξωτερικά αρχεία)
 
@@ -22,5 +22,5 @@
 | Υφές εδάφους (canvas noise) και λογότυπο βαν «FROSTBOUND» (canvas, επινοημένο) | `src/art/materials.js`, `src/art/builds.js` | Frostbound |
 | Μουσική (6 κομμάτια) και 33 εφέ ήχου (Web Audio) | `src/audio/` | Frostbound |
 
-Το σύμβολο του Τάγματος (εξάγωνο με κλειστό μάτι), οι «ρούνοι» της Σφραγίδας και το
+Το σύμβολο του Τάγματος (εξάγωνο με κλειστό μάτι), οι «ρούνοι» της Σφραγίδας και των ναών, το corpse paint και το
 λογότυπο του βαν είναι επινοημένα· δεν αντιστοιχούν σε πραγματικό συγκρότημα, θρησκεία ή οργάνωση.

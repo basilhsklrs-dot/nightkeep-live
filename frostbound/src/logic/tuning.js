@@ -98,3 +98,5 @@ export const RIVAL = {
 };
 
 export const MESSAGE_TIME = 3.5;
+/** Σε κίνηση: μετά από `after` δ. μένουν το πολύ `rest` δ. */
+export const MESSAGE_MOVE = { after: 1.6, rest: 0.4 };

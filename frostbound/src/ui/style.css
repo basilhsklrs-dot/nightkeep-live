@@ -32,7 +32,7 @@
 #hud .rival { position: absolute; left: 50%; bottom: calc(18px + var(--sab)); width: 46%; transform: translateX(-50%); text-align: center; }
 #hud .rival .lbl { font-size: 11px; letter-spacing: 2px; color: #e9c6ff; text-shadow: 0 1px 3px #000; margin-bottom: 3px; }
 #hud .rival .bar > i { background: #8e2a62; }
-#hud .msg { position: absolute; left: 50%; bottom: 30%; transform: translateX(-50%); max-width: 62%; text-align: center; font-size: 17px; line-height: 1.35;
+#hud .msg { position: absolute; left: 50%; top: calc(62px + var(--sat)); transform: translateX(-50%); max-width: 56%; text-align: center; font-size: 15px; line-height: 1.3;
   padding: 8px 16px; background: rgba(5,7,10,.55); border-top: 1px solid rgba(138,151,168,.35); border-bottom: 1px solid rgba(138,151,168,.35);
   opacity: 0; transition: opacity .4s; text-shadow: 0 1px 3px #000; }
 #hud .msg.show { opacity: 1; }

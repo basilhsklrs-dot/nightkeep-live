@@ -1,6 +1,7 @@
 // 2D συγκρούσεις στο επίπεδο XZ: κύκλοι και περιστραμμένα ορθογώνια, με spatial grid.
 // Καθαρή λογική.
 const CELL = 20;
+const CAM_TRUNK_PAD = 0.35; // η κάμερα κρατιέται τόσο έξω από κορμούς
 const key = (cx, cz) => cx * 73856093 ^ cz * 19349663;
 
 // Μετασχηματισμοί όπως το rotation.y του three.js
@@ -106,7 +107,9 @@ export function createCollisionWorld() {
       let best = 1;
       query(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), (s) => {
         if (s.vehicleOnly || !s[flag]) return;
-        const t = s.type === 'circle' ? segCircle(flag === 'cam' && s.camR ? { x: s.x, z: s.z, r: s.camR } : s, ax, az, bx, bz) : segBox(s, ax, az, bx, bz);
+        let t = s.type === 'circle' ? segCircle(flag === 'cam' && s.camR ? { x: s.x, z: s.z, r: s.camR } : s, ax, az, bx, bz) : segBox(s, ax, az, bx, bz);
+        // η αρχή μέσα στον κύκλο φυλλώματος: ελέγχεται τουλάχιστον ο κορμός (το φύλλωμα σβήνει η προβολή)
+        if (t === 0 && s.type === 'circle' && flag === 'cam' && s.camR) t = segCircle({ x: s.x, z: s.z, r: s.r + CAM_TRUNK_PAD }, ax, az, bx, bz);
         if (t === 0 && s.type === 'circle') return; // η αρχή μέσα στον κύκλο: αγνοείται (π.χ. δίπλα σε κορμό)
         if (t < best) best = t;
       });

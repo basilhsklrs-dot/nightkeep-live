@@ -65,3 +65,20 @@ export function setupSun(scene) {
     },
   };
 }
+
+/** Ψυχρό γέμισμα από τη μεριά της κάμερας (χωρίς σκιά): ο ήρωας διαβάζεται και από πίσω. */
+export function createFillLight(scene) {
+  const fill = new THREE.DirectionalLight(0xa9c2e8, 0.85);
+  fill.castShadow = false;
+  fill.name = 'cameraFill';
+  scene.add(fill, fill.target);
+  return {
+    light: fill,
+    follow(cam, focus) {
+      // από την κάμερα, λίγο ψηλότερα, προς τον ήρωα
+      fill.position.set(cam.x, cam.y + 2.5, cam.z);
+      fill.target.position.set(focus.x, focus.y + 1, focus.z);
+      fill.target.updateMatrixWorld();
+    },
+  };
+}

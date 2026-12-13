@@ -3,6 +3,9 @@
 import * as THREE from 'three';
 import { Kit, PAL, mat4, spike } from './util.js';
 
+/** Κλίση του πυρσού (rad) προς το τοπικό -z· οι κινήσεις του ήρωα την υπολογίζουν. */
+export const TORCH_TILT = 0.45;
+
 function grip(k, len, r = 0.022, color = 0x2a2018) {
   k.add(new THREE.CylinderGeometry(r, r, len, 6), color, { pos: [0, len / 2 - 0.04, 0] });
   for (let i = 0; i < 4; i++) k.add(new THREE.CylinderGeometry(r * 1.15, r * 1.15, 0.012, 6), 0x15110c, { pos: [0, -0.02 + i * (len / 4), 0] });
@@ -52,13 +55,22 @@ export function makeProp(name) {
       break;
     }
     case 'torch': {
-      k.add(new THREE.CylinderGeometry(0.022, 0.028, 0.6, 6), PAL.wood2, { pos: [0, 0.22, 0] });
-      k.add(new THREE.CylinderGeometry(0.05, 0.04, 0.17, 6), 0x2b1d14, { pos: [0, 0.55, 0] });
-      k.add(new THREE.CylinderGeometry(0.055, 0.055, 0.03, 6), 0x3a2a1c, { pos: [0, 0.5, 0], rot: [0.2, 0, 0] });
-      k.add(new THREE.CylinderGeometry(0.055, 0.055, 0.03, 6), 0x3a2a1c, { pos: [0, 0.58, 0], rot: [-0.2, 0, 0] });
-      k.add(new THREE.DodecahedronGeometry(0.045, 0), 0xff6a10, { pos: [0, 0.64, 0], bucket: 'glow' });
-      k.add(new THREE.BoxGeometry(0.03, 0.02, 0.03), 0xffa040, { pos: [0.04, 0.56, 0.02], bucket: 'glow' });
-      extra = (g) => { const tip = new THREE.Object3D(); tip.name = 'tip'; tip.position.set(0, 0.68, 0); g.add(tip); };
+      // Ο πυρσός γέρνει TORCH_TILT προς το τοπικό -z: με το socket handR αυτό είναι «πάνω»
+      // όταν το χέρι κρατά μπροστά, άρα στέκεται όρθιος και η φλόγα φτάνει στον ώμο.
+      const T = [-TORCH_TILT, 0, 0];
+      const at = (y, x = 0, z = 0) => new THREE.Vector3(x, y, z).applyEuler(new THREE.Euler(...T)).toArray();
+      k.add(new THREE.CylinderGeometry(0.022, 0.03, 0.62, 7), (x, y) => (y < 0.0 ? 0x2a1d14 : PAL.wood2), { matrix: mat4(at(0.21), T) });
+      // δερμάτινη λαβή με ασημένιο δακτύλιο
+      k.add(new THREE.CylinderGeometry(0.031, 0.031, 0.12, 7), 0x15130f, { matrix: mat4(at(0.0), T) });
+      k.add(new THREE.CylinderGeometry(0.034, 0.034, 0.02, 7), PAL.silver, { matrix: mat4(at(0.07), T), bucket: 'metal' });
+      // τυλιγμένο πανί, καμένο στην κορυφή
+      k.add(new THREE.CylinderGeometry(0.052, 0.04, 0.17, 7), (x, y, z) => (new THREE.Vector3(x, y, z).applyEuler(new THREE.Euler(TORCH_TILT, 0, 0)).y > 0.6 ? 0x120c08 : 0x4a3524), { matrix: mat4(at(0.55), T) });
+      k.add(new THREE.CylinderGeometry(0.057, 0.057, 0.03, 7), 0x5a4330, { matrix: mat4(at(0.5), [T[0] + 0.2, 0, 0]) });
+      k.add(new THREE.CylinderGeometry(0.057, 0.057, 0.03, 7), 0x5a4330, { matrix: mat4(at(0.58), [T[0] - 0.2, 0, 0]) });
+      k.add(new THREE.DodecahedronGeometry(0.048, 0), 0xff6a10, { pos: at(0.64), bucket: 'glow' });
+      k.add(new THREE.BoxGeometry(0.03, 0.02, 0.03), 0xffb040, { pos: at(0.57, 0.045, 0.02), bucket: 'glow' });
+      k.add(new THREE.BoxGeometry(0.025, 0.02, 0.025), 0xffa040, { pos: at(0.6, -0.04, -0.03), bucket: 'glow' });
+      extra = (g) => { const tip = new THREE.Object3D(); tip.name = 'tip'; tip.position.set(...at(0.68)); g.add(tip); };
       break;
     }
     case 'club': {
