@@ -1,1 +1,7 @@
-{ "version": 1, "characters": {}, "models": {}, "textures": {} }
+{
+  "version": 1,
+  "note": "v0.1.0: όλοι οι χαρακτήρες, τα μοντέλα, οι υφές και ο ήχος παράγονται με κώδικα (src/art, src/audio). Δεν φορτώνεται κανένα εξωτερικό αρχείο. Για να μπει .glb (μόνο CC0/MIT), δηλώνεται εδώ: characters.<kind> = { url, scale, height, clips: { Ours: 'Theirs' }, sockets: { handR: 'BoneName', back: 'BoneName' } }· όσες κινήσεις λείπουν συμπληρώνονται από την εκδοχή του κώδικα.",
+  "characters": {},
+  "models": {},
+  "textures": {}
+}

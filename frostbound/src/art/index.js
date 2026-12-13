@@ -1,30 +1,155 @@
-// Placeholder με την τελική υπογραφή του 0.4. Θα αντικατασταθεί.
+// API τέχνης του Frostbound (σύμβαση 0.4). Ό,τι επιστρέφει είναι ήδη σε τελική κλίμακα
+// (1 μονάδα = 1 μ.), κοιτάζει +z και πατά στο y=0.
+//
+// Πηγή: όλα παράγονται με κώδικα (χαρακτήρες με σκελετό και κινήσεις, κτίσματα, τοπίο,
+// εφέ, ουρανός). Το manifest.json μπορεί να δηλώσει εξωτερικά .glb (CC0/MIT)· τότε
+// φορτώνονται αυτά και, αν αποτύχουν, μένει η εκδοχή του κώδικα (console.warn, όχι error).
+
 import * as THREE from 'three';
-const mat = (c) => new THREE.MeshLambertMaterial({ color: c });
-const box = (w, h, d, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.position.y = h / 2; const g = new THREE.Group(); g.add(m); return g; };
-const fxStub = () => ({ object: new THREE.Group(), update() {}, setIntensity() {}, setOpen() {}, done: false });
+import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { buildCharacterTemplate, CLIP_NAMES } from './characters.js';
+import { makeProp } from './props.js';
+import { makeBuild, BUILD_NAMES } from './builds.js';
+import { makeInstanced } from './nature.js';
+import * as FX from './fx.js';
+import { createSky } from './sky.js';
+import { makeMaterials } from './materials.js';
+
+const KINDS = ['hero', 'acolyte', 'warden', 'rival'];
+const PROPS = ['sword', 'torch', 'club', 'guardSword', 'rivalBlade'];
+
+const warn = (...a) => { try { console.warn('[art]', ...a); } catch { /* */ } };
+
+async function readManifest() {
+  try {
+    if (typeof fetch === 'undefined' || typeof document === 'undefined') return null;
+    const url = new URL('assets/manifest.json', document.baseURI).href;
+    const res = await fetch(url);
+    if (!res.ok) { warn('manifest', res.status); return null; }
+    return await res.json();
+  } catch (e) {
+    warn('manifest', e?.message || e);
+    return null;
+  }
+}
+
+/** Προαιρετικό: χαρακτήρας από .glb του manifest. Επιστρέφει πρότυπο ή null. */
+async function loadGltfCharacter(kind, entry) {
+  try {
+    const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+    const gltf = await new GLTFLoader().loadAsync(new URL(entry.url, document.baseURI).href);
+    const root = new THREE.Group();
+    const model = gltf.scene;
+    model.scale.setScalar(entry.scale ?? 1);
+    root.add(model);
+    model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    const byName = Object.fromEntries(gltf.animations.map((a) => [a.name, a]));
+    const clips = {};
+    for (const [ours, theirs] of Object.entries(entry.clips || {})) if (byName[theirs]) clips[ours] = byName[theirs].clone(), clips[ours].name = ours;
+    const sockets = {};
+    for (const [k, boneName] of Object.entries(entry.sockets || {})) {
+      const b = model.getObjectByName(boneName);
+      if (b) { const s = new THREE.Object3D(); s.name = `socket_${k}`; b.add(s); sockets[k] = s.name; }
+    }
+    return { root, clips, height: entry.height ?? 1.8, gltf: true };
+  } catch (e) {
+    warn('gltf', kind, e?.message || e);
+    return null;
+  }
+}
+
 export async function loadArt({ onProgress } = {}) {
-  onProgress?.(1);
-  const H = { hero: 1.85, acolyte: 1.8, warden: 1.9, rival: 2.05 };
-  return {
-    character(kind) {
-      const h = H[kind] ?? 1.8; const root = box(0.6, h, 0.4, 0x222222);
-      const handR = new THREE.Object3D(); handR.position.set(-0.35, h * 0.55, 0); root.add(handR);
-      const back = new THREE.Object3D(); back.position.set(0, h * 0.7, -0.25); root.add(back);
-      const names = ['Idle','Walk','Run','Sprint','Jump','Fall','Land','Roll','AttackFist1','AttackFist2','AttackFist3','HeavyFist','AttackSword1','AttackSword2','HeavySword','AttackTorch','HeavyTorch','BurnHold','Pickup','Hit','Death','Drive','Alert','Attack','Slash1','Slash2','LeapStart','LeapLand','Scream','Stagger'];
-      const clips = {}; for (const n of names) clips[n] = new THREE.AnimationClip(n, 1, []);
-      return { root, clips, sockets: { handR, back }, height: h };
-    },
-    prop(name) { const g = box(0.06, 1, 0.06, 0x888888); if (name === 'torch') { const t = new THREE.Object3D(); t.name = 'tip'; t.position.y = 0.7; g.add(t); } return g; },
-    build(name) {
-      const g = box(2, 2, 2, 0x333333);
-      if (name === 'van') { for (const n of ['wheelFL','wheelFR','wheelRL','wheelRR','seat','doorL','headlights']) { const o = new THREE.Object3D(); o.name = n; g.add(o); } }
-      if (name === 'templePrison') { const s = new THREE.Object3D(); s.name = 'spiritAnchor'; s.position.y = 2; g.add(s); const f = new THREE.Group(); f.name = 'fireAnchors'; for (let i = 0; i < 4; i++) f.add(new THREE.Object3D()); g.add(f); }
-      return g;
-    },
-    instanced(name, transforms) { const g = new THREE.Group(); const im = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 6, 5), mat(0x223322), Math.max(1, transforms.length)); im.count = transforms.length; g.add(im); return g; },
-    fx: { fire: fxStub, snow: fxStub, spirit: fxStub, ash: fxStub, sealBarrier: fxStub },
-    materials: { snow: mat(0xe6ecf2), ice: mat(0x9fc0d8), water: mat(0x0a1420), road: mat(0xb8c2cc), rockCliff: mat(0x3a4656) },
-    sky(scene) { scene.add(new THREE.HemisphereLight(0x8899bb, 0x111122, 1)); return { update() {} }; },
+  const progress = (p) => { try { onProgress?.(p); } catch { /* */ } };
+  progress(0);
+  const manifest = await readManifest();
+  progress(0.1);
+
+  // πρότυπα χαρακτήρων (κώδικας)
+  const templates = {};
+  for (let i = 0; i < KINDS.length; i++) {
+    const kind = KINDS[i];
+    try {
+      templates[kind] = buildCharacterTemplate(kind);
+    } catch (e) {
+      warn('character', kind, e?.message || e);
+    }
+    progress(0.1 + 0.4 * ((i + 1) / KINDS.length));
+  }
+  // εξωτερικά .glb αν τα δηλώνει το manifest (συμπληρώνουν/αντικαθιστούν)
+  const chars = manifest?.characters || {};
+  for (const kind of Object.keys(chars)) {
+    if (!KINDS.includes(kind) || !chars[kind]?.url) continue;
+    const t = await loadGltfCharacter(kind, chars[kind]);
+    if (t) {
+      // όσα clips λείπουν από το .glb τα παίρνει από την εκδοχή του κώδικα
+      const fallback = templates[kind]?.clips || {};
+      for (const n of CLIP_NAMES[kind]) if (!t.clips[n] && fallback[n]) t.clips[n] = fallback[n];
+      templates[kind] = t;
+    }
+  }
+  progress(0.6);
+
+  let materials;
+  try { materials = makeMaterials(); } catch (e) {
+    warn('materials', e?.message || e);
+    const m = (c) => new THREE.MeshLambertMaterial({ color: c });
+    materials = { snow: m(0xe6ecf2), ice: m(0x8fb3c9), water: m(0x0a1622), road: m(0xb8c2cc), rockCliff: m(0x3a4656) };
+  }
+  // προθέρμανση: χτίζει μία φορά τα κτίσματα (cache) ώστε το παιχνίδι να μη «κολλά» αργότερα
+  for (let i = 0; i < BUILD_NAMES.length; i++) {
+    try { makeBuild(BUILD_NAMES[i], 0); } catch (e) { warn('build', BUILD_NAMES[i], e?.message || e); }
+  }
+  progress(1);
+
+  const fallbackBox = (h = 1.8) => {
+    const g = new THREE.Group();
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, h, 0.35), new THREE.MeshLambertMaterial({ color: 0x222222 }));
+    m.position.y = h / 2;
+    g.add(m);
+    return g;
   };
+
+  const art = {
+    character(kind) {
+      const t = templates[kind] || templates.hero;
+      if (!t) {
+        const root = fallbackBox();
+        const s = new THREE.Object3D(); root.add(s);
+        const b = new THREE.Object3D(); root.add(b);
+        const clips = {};
+        for (const n of CLIP_NAMES[kind] || CLIP_NAMES.hero) clips[n] = new THREE.AnimationClip(n, 1, []);
+        return { root, clips, sockets: { handR: s, back: b }, height: 1.8 };
+      }
+      const root = skeletonClone(t.root);
+      const handR = root.getObjectByName('socket_handR') || root;
+      const back = root.getObjectByName('socket_back') || root;
+      return { root, clips: { ...t.clips }, sockets: { handR, back }, height: t.height };
+    },
+    prop(name) {
+      try { return makeProp(PROPS.includes(name) ? name : 'sword'); } catch (e) { warn('prop', name, e?.message || e); return new THREE.Group(); }
+    },
+    build(name, variant = 0) {
+      try {
+        const o = makeBuild(name, variant);
+        if (o) return o;
+        warn('unknown build', name);
+      } catch (e) { warn('build', name, e?.message || e); }
+      return fallbackBox(2);
+    },
+    instanced(name, transforms = []) {
+      try { return makeInstanced(name, transforms); } catch (e) { warn('instanced', name, e?.message || e); return new THREE.Group(); }
+    },
+    fx: {
+      fire: (scale = 1) => FX.fire(scale),
+      snow: (count = 1500) => FX.snow(count),
+      spirit: () => FX.spirit(),
+      ash: (pos) => FX.ash(pos),
+      sealBarrier: () => FX.sealBarrier(),
+    },
+    materials,
+    sky(scene, renderer) {
+      try { return createSky(scene, renderer); } catch (e) { warn('sky', e?.message || e); return { update() {} }; }
+    },
+  };
+  return art;
 }

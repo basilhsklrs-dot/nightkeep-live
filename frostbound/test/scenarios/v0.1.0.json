@@ -1,0 +1,1011 @@
+[
+ {
+  "name": "boot-title",
+  "do": [
+   {
+    "eval": "window.S = () => window.__fb.state()"
+   },
+   {
+    "wait": 1500
+   },
+   {
+    "expect": "S().screen === 'title' && S().version === '0.1.0'"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "new-game",
+  "do": [
+   {
+    "eval": "__fb.debug.newGame()"
+   },
+   {
+    "wait": 1000
+   },
+   {
+    "expect": "S().screen === 'playing' && S().player.hp === 100 && S().weapon === 'fists' && S().alarm.level === 0"
+   },
+   {
+    "expect": "S().templesBurned === 0 && !S().inVehicle && Math.hypot(S().player.pos[0], S().player.pos[2] - 150) < 1.5"
+   },
+   {
+    "expect": "S().perf.drawCalls < 200"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "walk-north",
+  "do": [
+   {
+    "axis": [
+     0,
+     1
+    ]
+   },
+   {
+    "wait": 2000
+   },
+   {
+    "axis": [
+     0,
+     0
+    ]
+   },
+   {
+    "wait": 300
+   },
+   {
+    "expect": "S().player.pos[2] < 145"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "sprint",
+  "do": [
+   {
+    "eval": "window.z0 = S().player.pos[2]"
+   },
+   {
+    "input": "sprint",
+    "down": true
+   },
+   {
+    "axis": [
+     0,
+     1
+    ]
+   },
+   {
+    "wait": 1000
+   },
+   {
+    "expect": "S().player.sprint === true && S().player.speed > 6.5"
+   },
+   {
+    "axis": [
+     0,
+     0
+    ]
+   },
+   {
+    "input": "sprint",
+    "down": false
+   },
+   {
+    "wait": 300
+   }
+  ]
+ },
+ {
+  "name": "camera-look",
+  "do": [
+   {
+    "eval": "window.yaw0 = S().camera.yaw"
+   },
+   {
+    "eval": "__fb.look(200, 0)"
+   },
+   {
+    "wait": 200
+   },
+   {
+    "expect": "Math.abs(S().camera.yaw - window.yaw0) > 0.5"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "jump",
+  "do": [
+   {
+    "input": "jump",
+    "down": true
+   },
+   {
+    "wait": 150
+   },
+   {
+    "input": "jump",
+    "down": false
+   },
+   {
+    "expect": "S().player.onGround === false"
+   },
+   {
+    "wait": 1200
+   },
+   {
+    "expect": "S().player.onGround === true"
+   }
+  ]
+ },
+ {
+  "name": "pickup-torch",
+  "do": [
+   {
+    "eval": "__fb.debug.teleport(-6, 137)"
+   },
+   {
+    "wait": 800
+   },
+   {
+    "expect": "S().weapons.includes('torch') && S().weapon === 'torch'"
+   },
+   {
+    "expect": "S().events.includes('pickup:torch')"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "pickup-sword-and-switch",
+  "do": [
+   {
+    "eval": "__fb.debug.teleport(-45, 61)"
+   },
+   {
+    "wait": 800
+   },
+   {
+    "expect": "S().weapon === 'sword' && S().weapons.length === 3"
+   },
+   {
+    "input": "weapon",
+    "down": true
+   },
+   {
+    "input": "weapon",
+    "down": false
+   },
+   {
+    "wait": 200
+   },
+   {
+    "expect": "S().weapon === 'torch'"
+   },
+   {
+    "input": "weapon",
+    "down": true
+   },
+   {
+    "input": "weapon",
+    "down": false
+   },
+   {
+    "wait": 200
+   },
+   {
+    "expect": "S().weapon === 'fists'"
+   }
+  ]
+ },
+ {
+  "name": "fists-hit-guard-raises-alarm",
+  "do": [
+   {
+    "eval": "__fb.debug.newGame(); __fb.debug.teleport(60, 60); __fb.debug.killGuards(); __fb.debug.freezeAI(true)"
+   },
+   {
+    "eval": "window.g1 = __fb.debug.spawnGuard(60, 58.8, 'acolyte')"
+   },
+   {
+    "wait": 300
+   },
+   {
+    "input": "attack",
+    "down": true
+   },
+   {
+    "input": "attack",
+    "down": false
+   },
+   {
+    "wait": 700
+   },
+   {
+    "expect": "S().guards.find(g => g.id === window.g1).hp === 42"
+   },
+   {
+    "expect": "S().alarm.level === 1"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "sword-beats-fists",
+  "do": [
+   {
+    "eval": "__fb.debug.give('sword')"
+   },
+   {
+    "wait": 200
+   },
+   {
+    "input": "attack",
+    "down": true
+   },
+   {
+    "input": "attack",
+    "down": false
+   },
+   {
+    "wait": 900
+   },
+   {
+    "expect": "S().guards.find(g => g.id === window.g1).hp === 24"
+   }
+  ]
+ },
+ {
+  "name": "torch-sets-guard-on-fire",
+  "do": [
+   {
+    "eval": "__fb.debug.give('torch')"
+   },
+   {
+    "wait": 200
+   },
+   {
+    "input": "attack",
+    "down": true
+   },
+   {
+    "input": "attack",
+    "down": false
+   },
+   {
+    "wait": 600
+   },
+   {
+    "expect": "S().guards.find(g => g.id === window.g1).burning === true"
+   },
+   {
+    "wait": 2500
+   },
+   {
+    "expect": "(S().guards.find(g => g.id === window.g1) || { hp: 0 }).hp < 10"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "heavy-and-roll",
+  "do": [
+   {
+    "eval": "const p = S().player.pos; window.g2 = __fb.debug.spawnGuard(p[0], p[2] - 1.6, 'warden')"
+   },
+   {
+    "eval": "__fb.debug.give('sword')"
+   },
+   {
+    "wait": 300
+   },
+   {
+    "input": "heavy",
+    "down": true
+   },
+   {
+    "input": "heavy",
+    "down": false
+   },
+   {
+    "wait": 1500
+   },
+   {
+    "expect": "S().guards.find(g => g.id === window.g2).hp === 40"
+   },
+   {
+    "input": "roll",
+    "down": true
+   },
+   {
+    "input": "roll",
+    "down": false
+   },
+   {
+    "wait": 150
+   },
+   {
+    "expect": "S().player.rolling === true && S().player.iframes === true"
+   },
+   {
+    "wait": 800
+   },
+   {
+    "expect": "S().player.rolling === false"
+   }
+  ]
+ },
+ {
+  "name": "guard-attacks-player",
+  "do": [
+   {
+    "eval": "__fb.debug.killGuards(); __fb.debug.freezeAI(false); window.g3 = __fb.debug.spawnGuard(60, 58.5, 'acolyte', 'chase')"
+   },
+   {
+    "wait": 3500
+   },
+   {
+    "expect": "S().player.hp < 100 && S().player.inCombat === true"
+   }
+  ]
+ },
+ {
+  "name": "burn-forest-temple",
+  "do": [
+   {
+    "eval": "__fb.debug.newGame(); __fb.debug.give('torch'); __fb.debug.teleport(130, 45); __fb.debug.killGuards(); __fb.debug.freezeAI(true)"
+   },
+   {
+    "wait": 500
+   },
+   {
+    "expect": "S().prompt === 'Κράτα για να κάψεις'"
+   },
+   {
+    "input": "interact",
+    "down": true
+   },
+   {
+    "wait": 1500
+   },
+   {
+    "expect": "S().temples.forest.progress > 0.2 && S().temples.forest.progress < 0.8 && !S().temples.forest.burned"
+   },
+   {
+    "wait": 2500
+   },
+   {
+    "input": "interact",
+    "down": false
+   },
+   {
+    "expect": "S().temples.forest.burned && S().templesBurned === 1 && S().alarm.level === 1"
+   },
+   {
+    "expect": "S().audio.sfx.includes('spirit_release') && S().save.hasSave"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "burn-needs-torch",
+  "do": [
+   {
+    "eval": "__fb.debug.give('sword'); __fb.debug.teleport(0, -34)"
+   },
+   {
+    "wait": 400
+   },
+   {
+    "expect": "S().prompt === 'Χρειάζεσαι πυρσό'"
+   }
+  ]
+ },
+ {
+  "name": "burn-interrupted-resets",
+  "do": [
+   {
+    "eval": "__fb.debug.give('torch'); __fb.debug.killGuards()"
+   },
+   {
+    "input": "interact",
+    "down": true
+   },
+   {
+    "wait": 1200
+   },
+   {
+    "input": "interact",
+    "down": false
+   },
+   {
+    "wait": 200
+   },
+   {
+    "expect": "S().temples.lake.progress === 0 && !S().temples.lake.burned"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "alarm-decays-when-hidden",
+  "do": [
+   {
+    "eval": "__fb.debug.teleport(-80, 100); __fb.debug.killGuards(); __fb.debug.setAlarm(1); __fb.debug.timeScale(5)"
+   },
+   {
+    "wait": 2000
+   },
+   {
+    "expect": "S().alarm.hidden === true && S().alarm.calm > 3"
+   },
+   {
+    "wait": 4000
+   },
+   {
+    "expect": "S().alarm.level === 0"
+   },
+   {
+    "eval": "__fb.debug.timeScale(1)"
+   }
+  ]
+ },
+ {
+  "name": "alarm-hunters-and-cap",
+  "do": [
+   {
+    "eval": "__fb.debug.freezeAI(true); __fb.debug.setAlarm(3)"
+   },
+   {
+    "wait": 1500
+   },
+   {
+    "expect": "S().guards.filter(g => g.hunter).length === 4"
+   },
+   {
+    "eval": "for (let i = 0; i < 10; i++) __fb.debug.spawnGuard(-90 + i, 120, 'acolyte')"
+   },
+   {
+    "wait": 500
+   },
+   {
+    "expect": "S().guardsActive <= 8"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "van-enter-drive-exit",
+  "do": [
+   {
+    "eval": "__fb.debug.newGame(); __fb.debug.teleport(12, 150)"
+   },
+   {
+    "wait": 400
+   },
+   {
+    "expect": "S().prompt === 'Μπες στο βαν'"
+   },
+   {
+    "input": "interact",
+    "down": true
+   },
+   {
+    "input": "interact",
+    "down": false
+   },
+   {
+    "wait": 600
+   },
+   {
+    "expect": "S().inVehicle === true && S().player.action === 'drive'"
+   },
+   {
+    "axis": [
+     0,
+     1
+    ]
+   },
+   {
+    "wait": 3000
+   },
+   {
+    "expect": "S().van.speed > 8 && S().audio.sfx.includes('van_door')"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "van-steer-horn-brake-exit",
+  "do": [
+   {
+    "eval": "window.r0 = S().van.rotY"
+   },
+   {
+    "axis": [
+     0.6,
+     1
+    ]
+   },
+   {
+    "wait": 600
+   },
+   {
+    "axis": [
+     0,
+     1
+    ]
+   },
+   {
+    "expect": "Math.abs(S().van.rotY - window.r0) > 0.15"
+   },
+   {
+    "input": "attack",
+    "down": true
+   },
+   {
+    "input": "attack",
+    "down": false
+   },
+   {
+    "wait": 200
+   },
+   {
+    "expect": "S().audio.sfx.includes('van_horn')"
+   },
+   {
+    "axis": [
+     0,
+     -1
+    ]
+   },
+   {
+    "wait": 1600
+   },
+   {
+    "axis": [
+     0,
+     0
+    ]
+   },
+   {
+    "wait": 1500
+   },
+   {
+    "expect": "Math.abs(S().van.speed) < 3 && S().van.pos[2] < 140"
+   },
+   {
+    "input": "interact",
+    "down": true
+   },
+   {
+    "input": "interact",
+    "down": false
+   },
+   {
+    "wait": 600
+   },
+   {
+    "expect": "S().inVehicle === false && Math.hypot(S().player.pos[0] - S().van.pos[0], S().player.pos[2] - S().van.pos[2]) < 4"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "death-and-respawn-keeps-temples",
+  "do": [
+   {
+    "eval": "__fb.debug.newGame(); __fb.debug.give('torch'); __fb.debug.burnTemple('forest'); __fb.debug.teleport(100, 0)"
+   },
+   {
+    "wait": 300
+   },
+   {
+    "eval": "__fb.debug.setHp(0)"
+   },
+   {
+    "wait": 2000
+   },
+   {
+    "expect": "S().screen === 'dead' && S().deaths === 1"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "respawn",
+  "do": [
+   {
+    "wait": 3000
+   },
+   {
+    "expect": "S().screen === 'playing' && S().player.hp === 100 && S().alarm.level === 0"
+   },
+   {
+    "expect": "S().temples.forest.burned && S().weapons.includes('torch')"
+   },
+   {
+    "expect": "Math.hypot(S().player.pos[0], S().player.pos[2] - 150) < 1.5"
+   }
+  ]
+ },
+ {
+  "name": "death-in-van",
+  "do": [
+   {
+    "eval": "__fb.debug.teleport(12, 150)"
+   },
+   {
+    "wait": 300
+   },
+   {
+    "input": "interact",
+    "down": true
+   },
+   {
+    "input": "interact",
+    "down": false
+   },
+   {
+    "wait": 500
+   },
+   {
+    "axis": [
+     0,
+     1
+    ]
+   },
+   {
+    "wait": 2000
+   },
+   {
+    "axis": [
+     0,
+     0
+    ]
+   },
+   {
+    "eval": "__fb.debug.setHp(0)"
+   },
+   {
+    "wait": 1800
+   },
+   {
+    "input": "interact",
+    "down": true
+   },
+   {
+    "input": "interact",
+    "down": false
+   },
+   {
+    "wait": 800
+   },
+   {
+    "expect": "S().screen === 'playing' && S().inVehicle === false"
+   },
+   {
+    "expect": "Math.hypot(S().van.pos[0] - 14, S().van.pos[2] - 150) < 1 && Math.abs(S().van.speed) < 0.1"
+   }
+  ]
+ },
+ {
+  "name": "death-mid-burn",
+  "do": [
+   {
+    "eval": "__fb.debug.teleport(-130, -25); __fb.debug.killGuards(); __fb.debug.freezeAI(true)"
+   },
+   {
+    "wait": 300
+   },
+   {
+    "input": "interact",
+    "down": true
+   },
+   {
+    "wait": 1500
+   },
+   {
+    "eval": "__fb.debug.setHp(0)"
+   },
+   {
+    "input": "interact",
+    "down": false
+   },
+   {
+    "wait": 4500
+   },
+   {
+    "expect": "S().screen === 'playing' && !S().temples.fjord.burned && S().temples.fjord.progress === 0"
+   }
+  ]
+ },
+ {
+  "name": "rival-gate-locked",
+  "do": [
+   {
+    "eval": "__fb.debug.teleport(0, -138)"
+   },
+   {
+    "axis": [
+     0,
+     1
+    ]
+   },
+   {
+    "wait": 2500
+   },
+   {
+    "axis": [
+     0,
+     0
+    ]
+   },
+   {
+    "expect": "S().player.pos[2] > -147 && S().gateOpen === false && S().rival.unlocked === false"
+   }
+  ]
+ },
+ {
+  "name": "rival-fight-and-victory",
+  "do": [
+   {
+    "eval": "__fb.debug.newGame(); __fb.debug.give('sword'); ['forest','lake','fjord'].forEach(t => __fb.debug.burnTemple(t))"
+   },
+   {
+    "eval": "__fb.debug.killGuards(); __fb.debug.setAlarm(0); __fb.debug.god(true); __fb.debug.teleport(0, -140)"
+   },
+   {
+    "wait": 500
+   },
+   {
+    "expect": "S().gateOpen === true && S().rival.unlocked === true"
+   },
+   {
+    "axis": [
+     0,
+     1
+    ]
+   },
+   {
+    "wait": 2500
+   },
+   {
+    "axis": [
+     0,
+     0
+    ]
+   },
+   {
+    "wait": 800
+   },
+   {
+    "expect": "S().rival.active === true && S().rival.hp === 400 && S().audio.music === 'boss'"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "rival-defeat",
+  "do": [
+   {
+    "eval": "__fb.debug.freezeAI(true); __fb.debug.setRivalHp(1); const r = S().rival.pos; __fb.debug.teleport(r[0], r[2] + 1.8, Math.PI)"
+   },
+   {
+    "wait": 300
+   },
+   {
+    "input": "attack",
+    "down": true
+   },
+   {
+    "input": "attack",
+    "down": false
+   },
+   {
+    "wait": 1000
+   },
+   {
+    "expect": "S().rival.defeated === true"
+   },
+   {
+    "wait": 4500
+   },
+   {
+    "expect": "S().screen === 'victory'"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "pause-freezes-time",
+  "do": [
+   {
+    "eval": "__fb.debug.newGame(); __fb.debug.god(false); __fb.debug.freezeAI(false)"
+   },
+   {
+    "wait": 500
+   },
+   {
+    "input": "pause",
+    "down": true
+   },
+   {
+    "input": "pause",
+    "down": false
+   },
+   {
+    "wait": 200
+   },
+   {
+    "eval": "window.t0 = S().time"
+   },
+   {
+    "wait": 1000
+   },
+   {
+    "expect": "S().screen === 'paused' && S().time === window.t0"
+   },
+   {
+    "input": "pause",
+    "down": true
+   },
+   {
+    "input": "pause",
+    "down": false
+   },
+   {
+    "wait": 300
+   },
+   {
+    "expect": "S().screen === 'playing' && S().time > window.t0"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "background-pauses-and-silences",
+  "do": [
+   {
+    "eval": "__fb.debug.background(true)"
+   },
+   {
+    "wait": 300
+   },
+   {
+    "expect": "S().screen === 'paused' && S().audio.music === null"
+   },
+   {
+    "eval": "__fb.debug.background(false)"
+   },
+   {
+    "wait": 300
+   },
+   {
+    "expect": "S().screen === 'paused'"
+   },
+   {
+    "input": "pause",
+    "down": true
+   },
+   {
+    "input": "pause",
+    "down": false
+   }
+  ]
+ },
+ {
+  "name": "resize-keeps-state",
+  "do": [
+   {
+    "eval": "__fb.debug.teleport(20, 100); window.p0 = S().player.pos"
+   },
+   {
+    "eval": "window.dispatchEvent(new Event('resize'))"
+   },
+   {
+    "wait": 500
+   },
+   {
+    "expect": "S().screen === 'playing' && Math.hypot(S().player.pos[0] - window.p0[0], S().player.pos[2] - window.p0[2]) < 0.5"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "rotate-portrait-and-back",
+  "do": [
+   {
+    "eval": "window.p1 = S().player.pos"
+   },
+   {
+    "viewport": [
+     360,
+     863
+    ]
+   },
+   {
+    "wait": 600
+   },
+   {
+    "expect": "S().screen === 'playing' && S().viewport[0] === 360 && !document.querySelector('.screen.portrait').classList.contains('hidden')"
+   },
+   {
+    "viewport": [
+     863,
+     360
+    ]
+   },
+   {
+    "wait": 600
+   },
+   {
+    "expect": "S().screen === 'playing' && S().viewport[0] === 863 && document.querySelector('.screen.portrait').classList.contains('hidden') && Math.hypot(S().player.pos[0] - window.p1[0], S().player.pos[2] - window.p1[2]) < 0.5"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "save-then-reload",
+  "do": [
+   {
+    "eval": "__fb.debug.burnTemple('lake')"
+   },
+   {
+    "wait": 300
+   },
+   {
+    "eval": "setTimeout(() => location.reload(), 50)"
+   },
+   {
+    "wait": 6000
+   },
+   {
+    "eval": "window.S = () => window.__fb.state()"
+   },
+   {
+    "expect": "window.__fb.ready && S().screen === 'title' && S().save.status === 'loaded' && S().save.hasSave"
+   },
+   {
+    "eval": "__fb.debug.continueGame()"
+   },
+   {
+    "wait": 800
+   },
+   {
+    "expect": "S().temples.lake.burned && S().templesBurned === 1"
+   }
+  ]
+ },
+ {
+  "name": "corrupted-save",
+  "do": [
+   {
+    "eval": "localStorage.setItem('frostbound.save.v1', '{garbage'); setTimeout(() => location.reload(), 50)"
+   },
+   {
+    "wait": 6000
+   },
+   {
+    "eval": "window.S = () => window.__fb.state()"
+   },
+   {
+    "expect": "window.__fb.ready && S().screen === 'title' && S().save.status === 'corrupted'"
+   },
+   {
+    "eval": "__fb.debug.continueGame()"
+   },
+   {
+    "wait": 800
+   },
+   {
+    "expect": "S().screen === 'playing' && S().templesBurned === 0"
+   }
+  ],
+  "shot": true
+ }
+]
