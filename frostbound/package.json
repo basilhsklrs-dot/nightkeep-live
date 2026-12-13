@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test test/",
+    "test": "node --test test/*.test.mjs",
     "check": "node tools/play-check.mjs",
     "apk": "bash tools/build-apk.sh"
   },
