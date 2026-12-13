@@ -4,7 +4,7 @@
 //
 // Χρήση: node tools/play-check.mjs [--steps steps.json] [--out check-out] [--dist dist]
 // Μορφή σεναρίου: [{ "name": "...", "do": [ {"input":"attack","down":true}, {"axis":[0,1]},
-//                    {"wait":1000}, {"eval":"js έκφραση"} ], "shot": true }]
+//                    {"wait":1000}, {"eval":"js έκφραση"}, {"viewport":[w,h]}, {"reload":true} ], "shot": true }]
 // Exit 1 αν: λάθη στην κονσόλα, το __fb.ready δεν ήρθε σε 20s, ή κάποιο {"expect": "js"} βγήκε false.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -55,6 +55,8 @@ try {
       if (a.input) await page.evaluate(([n, d]) => window.__fb.input(n, d), [a.input, a.down !== false]);
       if (a.axis) await page.evaluate(([x, y]) => window.__fb.axis(x, y), a.axis);
       if (a.eval) await page.evaluate(a.eval);
+      if (a.viewport) await page.setViewportSize({ width: a.viewport[0], height: a.viewport[1] });
+      if (a.reload) { await page.reload(); await page.waitForFunction(() => window.__fb && window.__fb.ready === true, null, { timeout: 20000 }); }
       if (a.expect) {
         const ok = await page.evaluate(a.expect);
         if (!ok) report.failedExpects.push({ step: step.name, expect: a.expect, state: await page.evaluate(() => window.__fb.state()) });
