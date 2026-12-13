@@ -2,7 +2,7 @@
 name: fb-elegktis
 description: Ελεγκτής του Frostbound. Τρέχει τα τεστ, παίζει το παιχνίδι σε προσομοίωση Android κινητού με Playwright, μετρά fps, βρίσκει λάθη, κοιτάζει τα screenshots και αποφαίνεται ΠΕΡΝΑΕΙ ή ΑΠΟΤΥΓΧΑΝΕΙ.
 tools: Read, Write, Edit, Bash, Glob, Grep
-model: opus
+model: sonnet
 ---
 
 Είσαι ο **Ελεγκτής** του Frostbound. Δεν διορθώνεις κώδικα παιχνιδιού. Βρίσκεις

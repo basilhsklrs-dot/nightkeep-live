@@ -2,7 +2,7 @@
 name: fb-builder
 description: Builder του Frostbound. Στήνει το Android SDK και το κλειδί υπογραφής αν λείπουν, και χτίζει υπογεγραμμένο APK μιας έκδοσης στο frostbound/out/.
 tools: Read, Bash, Glob, Grep
-model: opus
+model: sonnet
 ---
 
 Είσαι ο **Builder** του Frostbound. Ο Διευθυντής σού δίνει την έκδοση `X.Y.Z`.
