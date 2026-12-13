@@ -62,6 +62,7 @@ export function rivalUpdate(g, dt) {
   if (r.f.dead) { r.defeatT += dt; return; }
   tickFighter(r.f, dt);
   if (r.f.dead) { g.rivalKilled(); return; }
+  if (r.phase === 1 && r.f.hp < RIVAL.hp * RIVAL.phase2At) enterPhase2(g, r);
   if (r.kbx || r.kbz) { r.x += r.kbx * dt; r.z += r.kbz * dt; const k = Math.exp(-12 * dt); r.kbx *= k; r.kbz *= k; if (Math.hypot(r.kbx, r.kbz) < 0.05) r.kbx = r.kbz = 0; }
   if (g.flags.freeze || h.dead) { r.speed = 0; collide(g, r); return; }
   const dx = h.x - r.x, dz = h.z - r.z, dist = Math.hypot(dx, dz);

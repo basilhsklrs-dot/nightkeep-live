@@ -65,8 +65,8 @@ export function createCameraRig(camera, world) {
   /** Οθόνη τίτλου: αργή περιστροφή γύρω από το χωριό. */
   rig.orbitVillage = (dt) => {
     rig.orbit += dt * 0.05;
-    const r = 26, cx = LOC.village.x + 2, cz = LOC.village.z + 6;
-    camera.position.set(cx + Math.sin(rig.orbit) * r, 7.5, cz + Math.cos(rig.orbit) * r);
+    const r = 40, cx = LOC.village.x + 2, cz = LOC.village.z + 6;
+    camera.position.set(cx + Math.sin(rig.orbit) * r, 10, cz + Math.cos(rig.orbit) * r);
     camera.lookAt(cx, 2.2, cz);
     if (Math.abs(camera.fov - 60) > 0.01) { camera.fov = 60; camera.updateProjectionMatrix(); }
   };

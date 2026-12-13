@@ -69,7 +69,7 @@ export function createCollisionWorld() {
       for (let cz = Math.floor(minz / CELL); cz <= Math.floor(maxz / CELL); cz++) fn(key(cx, cz));
   };
   const insert = (s) => {
-    const e = s.type === 'circle' ? s.r : Math.hypot(s.hw, s.hd);
+    const e = s.type === 'circle' ? Math.max(s.r, s.camR || 0) : Math.hypot(s.hw, s.hd);
     cellsOf(s.x - e, s.z - e, s.x + e, s.z + e, (k) => { let l = grid.get(k); if (!l) grid.set(k, (l = [])); l.push(s); });
     all.push(s);
     return s;

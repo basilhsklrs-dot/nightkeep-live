@@ -17,7 +17,7 @@ export function buildColliders(flora = generateFlora()) {
   const seal = w.addBox({ x: LOC.gate.x, z: LOC.gate.z, hw: CASTLE.gateHalf + 0.2, hd: 1, sight: false, cam: false, tag: 'seal' });
   w.addBox({ x: -2, z: LOC.gate.z, hw: 1, hd: 1, vehicleOnly: true, tag: 'gateV' });
   w.addBox({ x: 2, z: LOC.gate.z, hw: 1, hd: 1, vehicleOnly: true, tag: 'gateV' });
-  for (const t of flora.pines) w.addCircle({ x: t.x, z: t.z, r: 0.4, cam: true, camR: 1.3 * t.scale, tag: 'tree' });
+  for (const t of flora.pines) w.addCircle({ x: t.x, z: t.z, r: 0.4, cam: true, camR: 2.3 * t.scale, tag: 'tree' });
   for (const t of flora.dead) w.addCircle({ x: t.x, z: t.z, r: 0.4, tag: 'tree' });
   for (const r of flora.rocks) w.addCircle({ x: r.x, z: r.z, r: 0.9 * r.scale, tag: 'rock' });
   return { world: w, seal, flora };

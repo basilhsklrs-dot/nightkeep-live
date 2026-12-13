@@ -61,7 +61,7 @@ export function createGame({ progress }) {
     t.kbx = nx * kb * 12; t.kbz = nz * kb * 12; // εκθετική απόσβεση 12/δ → απόσταση = kb
     const heavy = atk.kind === 'heavy';
     g.emit({ type: 'hit', target: e.kind, x: t.x, y: (t.y || 0) + 1.2, z: t.z, nx, nz, heavy, weapon: atk.weapon, damage: res.damage, killed: res.killed, ignited: res.ignited });
-    g.emit({ type: 'sfx', name: atk.weapon === 'sword' ? 'hit_blade' : atk.weapon === 'torch' ? 'hit_wood' : 'hit_punch', volume: heavy ? 1 : 0.8 });
+    if (atk.weapon !== 'van') g.emit({ type: 'sfx', name: atk.weapon === 'sword' ? 'hit_blade' : atk.weapon === 'torch' ? 'hit_wood' : 'hit_punch', volume: heavy ? 1 : 0.8 });
     if (res.ignited) g.emit({ type: 'sfx', name: 'ignite', volume: 0.6 });
     if (e.kind === 'guard') {
       g.guardHit(t);
