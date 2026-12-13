@@ -1007,5 +1007,278 @@
    }
   ],
   "shot": true
+ },
+ {
+  "name": "qa-hero-front-fists",
+  "do": [
+   {
+    "eval": "window.yawA=S().camera.yaw; __fb.look(1000,0)"
+   },
+   {
+    "wait": 600
+   },
+   {
+    "eval": "console.log('x')"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "qa-hero-side-sword",
+  "do": [
+   {
+    "eval": "__fb.debug.give('sword'); __fb.look(-500,0)"
+   },
+   {
+    "wait": 600
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "qa-hero-torch-back",
+  "do": [
+   {
+    "eval": "__fb.debug.give('torch'); __fb.look(-500,0)"
+   },
+   {
+    "wait": 800
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "qa-hero-torch-side",
+  "do": [
+   {
+    "eval": "__fb.look(500,0)"
+   },
+   {
+    "wait": 600
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "qa-dead-guards",
+  "do": [
+   {
+    "eval": "__fb.debug.teleport(60,60); window.a=__fb.debug.spawnGuard(60,57,'acolyte'); window.b=__fb.debug.spawnGuard(62,57,'warden'); __fb.debug.freezeAI(true)"
+   },
+   {
+    "wait": 500
+   },
+   {
+    "eval": "__fb.debug.killGuards()"
+   },
+   {
+    "wait": 3500
+   },
+   {
+    "eval": "window.gs=JSON.stringify(S().guards.map(g=>[g.id,g.hp,g.state,g.dead]))"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "qa-guards-alive",
+  "do": [
+   {
+    "eval": "__fb.debug.newGame(); __fb.debug.teleport(60,60); __fb.debug.killGuards(); window.a=__fb.debug.spawnGuard(60,56,'acolyte'); window.b=__fb.debug.spawnGuard(63,56,'warden'); __fb.debug.freezeAI(true)"
+   },
+   {
+    "wait": 900
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "qa-camera-in-trees",
+  "do": [
+   {
+    "eval": "__fb.debug.teleport(130,45); __fb.debug.freezeAI(true)"
+   },
+   {
+    "wait": 300
+   },
+   {
+    "axis": [
+     0,
+     1
+    ]
+   },
+   {
+    "wait": 1500
+   },
+   {
+    "axis": [
+     0,
+     0
+    ]
+   },
+   {
+    "eval": "__fb.look(300,0)"
+   },
+   {
+    "wait": 500
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "qa-two-fingers",
+  "do": [
+   {
+    "eval": "__fb.debug.teleport(0,100); window.zz=S().player.pos[2]; window.yy=S().camera.yaw; window.T=document.getElementById('touch'); const ev=(t,id,x,y)=>T.dispatchEvent(new PointerEvent(t,{pointerId:id,pointerType:'touch',clientX:x,clientY:y,bubbles:true,isPrimary:id===1})); window.ev=ev; ev('pointerdown',1,100,260); ev('pointermove',1,100,220)"
+   },
+   {
+    "wait": 300
+   },
+   {
+    "eval": "ev('pointerdown',2,600,150); ev('pointermove',2,650,150); ev('pointermove',2,700,150); ev('pointermove',2,750,150)"
+   },
+   {
+    "wait": 1200
+   },
+   {
+    "eval": "window.r1=[S().player.pos[2]<window.zz-1, Math.abs(S().camera.yaw-window.yy)>0.1]"
+   },
+   {
+    "expect": "window.r1[0] && window.r1[1]"
+   },
+   {
+    "eval": "ev('pointerup',1,100,220); ev('pointerup',2,750,150)"
+   },
+   {
+    "wait": 500
+   },
+   {
+    "eval": "window.z2=S().player.pos[2]"
+   },
+   {
+    "wait": 500
+   },
+   {
+    "expect": "Math.abs(S().player.pos[2]-window.z2)<0.3"
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "qa-portrait",
+  "do": [
+   {
+    "viewport": [
+     360,
+     863
+    ]
+   },
+   {
+    "wait": 800
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "qa-landscape-back",
+  "do": [
+   {
+    "viewport": [
+     863,
+     360
+    ]
+   },
+   {
+    "wait": 800
+   },
+   {
+    "expect": "S().screen==='playing'"
+   }
+  ]
+ },
+ {
+  "name": "qa-tiny",
+  "do": [
+   {
+    "viewport": [
+     568,
+     320
+    ]
+   },
+   {
+    "wait": 800
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "qa-van-close",
+  "do": [
+   {
+    "viewport": [
+     863,
+     360
+    ]
+   },
+   {
+    "eval": "__fb.debug.teleport(0,140)"
+   },
+   {
+    "wait": 500
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "qa-temple-close",
+  "do": [
+   {
+    "eval": "__fb.debug.teleport(130,52); __fb.debug.give('sword')"
+   },
+   {
+    "wait": 800
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "qa-pause",
+  "do": [
+   {
+    "input": "pause",
+    "down": true
+   },
+   {
+    "input": "pause",
+    "down": false
+   },
+   {
+    "wait": 500
+   }
+  ],
+  "shot": true
+ },
+ {
+  "name": "qa-death-in-van",
+  "do": [
+   {
+    "input": "pause",
+    "down": true
+   },
+   {
+    "input": "pause",
+    "down": false
+   },
+   {
+    "wait": 300
+   },
+   {
+    "eval": "__fb.debug.teleport(0,140); __fb.debug.teleportVan(0,143)"
+   },
+   {
+    "wait": 300
+   }
+  ],
+  "shot": false
  }
 ]
