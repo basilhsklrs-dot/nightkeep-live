@@ -58,3 +58,32 @@ test('ο ήρωας κάτω από το φύλλωμα πεύκου που εί
   const f = createFoliageFader(pines);
   assert.ok(f.update({ x: 0, y: 3, z: 5.5 }, { x: 0, y: 1.5, z: 10 }).has(0));
 });
+
+test('κάμερα μέσα ή πολύ κοντά στην κόμη: το πεύκο κρύβεται εντελώς (όχι ημιδιάφανο)', () => {
+  const R = FOLIAGE.radius[2];
+  const pines = [pine(0, 0), pine(0, 30)];
+  const f = createFoliageFader(pines);
+  // κάμερα μέσα στην κόμη
+  f.update({ x: 1, y: 3, z: 0 }, { x: 1, y: 1.5, z: 5 });
+  assert.ok(f.hidden.has(0));
+  // κοντά (< 1.2 μ. από την κόμη)
+  f.update({ x: R + 1.0, y: 3, z: 0 }, { x: R + 1.0, y: 1.5, z: 5 });
+  assert.ok(f.hidden.has(0));
+  // μακριά: όχι κρυμμένο
+  f.update({ x: R + 3, y: 3, z: 0 }, { x: R + 3, y: 1.5, z: 5 });
+  assert.ok(!f.hidden.has(0));
+  // ανάμεσα σε κάμερα και ήρωα αλλά μακριά από την κάμερα: μόνο ημιδιάφανο
+  f.update({ x: 0, y: 3, z: 20 }, { x: 0, y: 1.5, z: 40 });
+  assert.ok(f.faded.has(1) && !f.hidden.has(1));
+});
+
+test('κάμερα: τα «μαλακά» εμπόδια (πεύκα) ξεχωρίζουν από τα σκληρά', () => {
+  const w = createCollisionWorld();
+  w.addCircle({ x: 0, z: -2, r: 0.4, cam: true, camR: 0.75, camSoft: true });
+  w.addBox({ x: 0, z: -6, hw: 1, hd: 0.5 });
+  const hard = w.segment(0, 0, 0, -10, 'cam', { soft: false });
+  const soft = w.segment(0, 0, 0, -10, 'cam', { soft: true });
+  assert.ok(Math.abs(hard - 0.55) < 1e-9, String(hard));
+  assert.ok(soft > 0.1 && soft < 0.2, String(soft));
+  assert.ok(w.segment(0, 0, 0, -10, 'cam') < 0.2);
+});

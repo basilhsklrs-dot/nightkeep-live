@@ -51,8 +51,9 @@ export function createFoliageFade(root, pines, meshes) {
   }
   const fader = createFoliageFader(pines);
   let shown = new Set();
+  let shownHidden = new Set();
 
-  function apply(next) {
+  function apply(next, hidden) {
     const dirty = new Set();
     for (const i of shown) if (!next.has(i) && slot[i]) { const s = slot[i]; s.mesh.setMatrixAt(s.i, s.matrix); dirty.add(s.mesh); }
     for (const i of next) if (!shown.has(i) && slot[i]) { const s = slot[i]; s.mesh.setMatrixAt(s.i, ZERO); dirty.add(s.mesh); }
@@ -60,7 +61,7 @@ export function createFoliageFade(root, pines, meshes) {
     for (const g of ghosts.values()) g.count = 0;
     for (const i of next) {
       const s = slot[i];
-      if (!s) continue;
+      if (!s || hidden.has(i)) continue; // η κάμερα είναι μέσα/πάνω στην κόμη: καθόλου φάντασμα
       const g = ghosts.get(s.mesh.geometry);
       if (g.count >= FOLIAGE.max) continue;
       g.setMatrixAt(g.count++, s.matrix);
@@ -71,16 +72,18 @@ export function createFoliageFade(root, pines, meshes) {
       g.visible = g.userData.depth.visible = g.count > 0;
     }
     shown = new Set(next);
+    shownHidden = new Set(hidden);
   }
+  const same = (a, b) => a.size === b.size && [...a].every((i) => b.has(i));
 
   return {
     /** cam: Vector3 θέσης κάμερας, target: {x,y,z} (κεφάλι ήρωα). */
     update(cam, target) {
       const next = fader.update(cam, target);
-      if (next.size === shown.size && [...next].every((i) => shown.has(i))) return;
-      apply(next);
+      if (same(next, shown) && same(fader.hidden, shownHidden)) return;
+      apply(next, fader.hidden);
     },
-    clear() { if (shown.size) apply(new Set()); },
+    clear() { if (shown.size) apply(new Set(), new Set()); },
     get count() { return shown.size; },
   };
 }

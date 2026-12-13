@@ -4,7 +4,8 @@
 export const FOLIAGE = {
   radius: [2.4, 2.8, 3.0], // ακτίνα βάσης φυλλώματος ανά παραλλαγή (scale = 1)
   height: [11, 9, 7],      // ύψος ανά παραλλαγή
-  nearPad: 0.7,            // πόσο έξω από το φύλλωμα θεωρείται «κοντά στην κάμερα»
+  nearPad: 1.2,            // κάμερα μέσα ή τόσο κοντά στο φύλλωμα: το πεύκο κρύβεται εντελώς (όχι ημιδιάφανο)
+  hidePad: 2.0,            // σβηστό πεύκο τόσο κοντά στην κάμερα: κρύβεται εντελώς (το φάντασμα θα γέμιζε την οθόνη)
   lineK: 1.05,             // κλάσμα της ακτίνας για το «ανάμεσα σε κάμερα και ήρωα»
   hyst: 0.6,               // υστέρηση (μ.) για να μην αναβοσβήνει
   max: 16,                 // το πολύ τόσα σβηστά ταυτόχρονα
@@ -20,6 +21,7 @@ export function createFoliageFader(pines, P = FOLIAGE) {
     grid.get(k).push(i);
   });
   let faded = new Set();
+  let hidden = new Set();
 
   const rad = (p) => P.radius[p.variant ?? 0] * (p.scale ?? 1);
   const top = (p) => (p.y ?? 0) + P.height[p.variant ?? 0] * (p.scale ?? 1);
@@ -44,6 +46,8 @@ export function createFoliageFader(pines, P = FOLIAGE) {
 
   return {
     get faded() { return faded; },
+    /** Υποσύνολο του faded: η κάμερα είναι μέσα/πάνω στο φύλλωμα, άρα κρύβονται εντελώς. */
+    get hidden() { return hidden; },
     /** cam, tgt: {x,y,z}. → Set δεικτών πεύκων που πρέπει να σβήσουν. */
     update(cam, tgt) {
       const reach = Math.max(...P.radius) * 1.4 + P.nearPad + P.hyst;
@@ -62,6 +66,13 @@ export function createFoliageFader(pines, P = FOLIAGE) {
       }
       found.sort((a, b) => a[0] - b[0]);
       faded = new Set(found.slice(0, P.max).map((f) => f[1]));
+      const next = new Set();
+      for (const i of faded) {
+        const p = pines[i];
+        const pad = Math.max(P.nearPad, P.hidePad) + (hidden.has(i) ? P.hyst : 0);
+        if (Math.hypot(cam.x - p.x, cam.z - p.z) < rad(p) + pad && cam.y < top(p) + 0.5) next.add(i);
+      }
+      hidden = next;
       return faded;
     },
   };

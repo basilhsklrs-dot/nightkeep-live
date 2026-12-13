@@ -47,9 +47,19 @@ export function createCameraRig(camera, world) {
     const tx = focus.x, ty = focus.y + C.height, tz = focus.z;
     const want = C.dist;
     const cp = Math.cos(rig.pitch), sx = -Math.sin(rig.yaw) * cp, sz = -Math.cos(rig.yaw) * cp;
-    // σύγκρουση με τοίχους/σπίτια (2D)
-    const t = world.segment(tx, tz, tx + sx * want, tz + sz * want, 'cam');
-    const target = t < 1 ? Math.max(CAMERA.minDist, want * t - 0.3) : want;
+    // σύγκρουση με τοίχους/σπίτια/ναούς (2D). Τρεις ακτίνες (κέντρο και ±0.35 μ. πλάγια) ώστε
+    // η κάμερα να μη «γλείφει» τοίχους παράλληλα. Τα πεύκα είναι «μαλακά»: η κάμερα δεν
+    // πλησιάζει κάτω από softMinDist, και η κόμη γύρω της κρύβεται (render/foliageFade.js).
+    const ex = sx * want, ez = sz * want, L = Math.hypot(ex, ez) || 1, px = (-ez / L) * 0.35, pz = (ex / L) * 0.35;
+    let hard = 1;
+    for (const o of [0, 1, -1]) {
+      const t = world.segment(tx + px * o, tz + pz * o, tx + ex + px * o, tz + ez + pz * o, 'cam', { soft: false });
+      if (o === 0 || t > 0) hard = Math.min(hard, t); // πλάγια αρχή μέσα σε τοίχο: αγνοείται
+    }
+    const soft = world.segment(tx, tz, tx + ex, tz + ez, 'cam', { soft: true });
+    let target = want;
+    if (soft < 1) target = Math.max(CAMERA.softMinDist, want * soft - 0.3);
+    if (hard < 1) target = Math.min(target, Math.max(CAMERA.minDist, want * hard - 0.3));
     rig.dist += (target - rig.dist) * Math.min(1, dt * (target < rig.dist ? 20 : 4));
     let cx = tx + sx * rig.dist, cy = ty + Math.sin(rig.pitch) * rig.dist, cz = tz + sz * rig.dist;
     cy = Math.max(cy, heightAt(cx, cz) + CAMERA.minAboveGround);

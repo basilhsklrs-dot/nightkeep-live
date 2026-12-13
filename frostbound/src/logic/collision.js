@@ -103,10 +103,12 @@ export function createCollisionWorld() {
       return hit;
     },
     /** Πρώτη τομή τμήματος με εμπόδια που έχουν τη σημαία `flag` ('sight' ή 'cam'). → t∈[0,1] (1 = ελεύθερο) */
-    segment(ax, az, bx, bz, flag) {
+    // opt.soft: undefined = όλα, false = χωρίς τα «μαλακά» (camSoft, π.χ. πεύκα), true = μόνο αυτά
+    segment(ax, az, bx, bz, flag, opt = {}) {
       let best = 1;
       query(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), (s) => {
         if (s.vehicleOnly || !s[flag]) return;
+        if (opt.soft !== undefined && !!s.camSoft !== opt.soft) return;
         let t = s.type === 'circle' ? segCircle(flag === 'cam' && s.camR ? { x: s.x, z: s.z, r: s.camR } : s, ax, az, bx, bz) : segBox(s, ax, az, bx, bz);
         // η αρχή μέσα στον κύκλο φυλλώματος: ελέγχεται τουλάχιστον ο κορμός (το φύλλωμα σβήνει η προβολή)
         if (t === 0 && s.type === 'circle' && flag === 'cam' && s.camR) t = segCircle({ x: s.x, z: s.z, r: s.r + CAM_TRUNK_PAD }, ax, az, bx, bz);

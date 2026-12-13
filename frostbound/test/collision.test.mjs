@@ -33,3 +33,20 @@ test('απενεργοποιημένο εμπόδιο και εμπόδια μό
   assert.equal(w.free(0, 0, 0.4), true);
   assert.equal(w.free(0, 0, 0.4, { vehicle: true }), false);
 });
+
+test('ναός: η κάμερα κόβει στο τετράγωνο σχήμα του (και στις γωνίες)', async () => {
+  const { buildColliders } = await import('../src/logic/worldColliders.js');
+  const { TEMPLES } = await import('../src/logic/layout.js');
+  const { world } = buildColliders({ pines: [], dead: [], rocks: [] });
+  for (const t of Object.values(TEMPLES)) {
+    // διαγώνια προς τη γωνία: ο παλιός κύκλος r=3.8 δεν θα έκοβε πριν από 4.4 μ.
+    const ax = t.x + 7, az = t.z + 7;
+    const tt = world.segment(ax, az, t.x, t.z, 'cam');
+    const d = (1 - tt) * Math.hypot(7, 7);
+    assert.ok(Math.abs(d - Math.hypot(3.5, 3.5)) < 0.05, `${t.id}: ${d}`);
+    // ο ήρωας δεν μπαίνει στη γωνία της βάσης
+    const p = { x: t.x + 3.2, z: t.z + 3.2 };
+    world.resolve(p, 0.4);
+    assert.ok(Math.max(Math.abs(p.x - t.x), Math.abs(p.z - t.z)) >= 3.89, JSON.stringify(p));
+  }
+});

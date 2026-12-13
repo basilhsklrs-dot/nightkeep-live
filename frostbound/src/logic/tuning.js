@@ -50,12 +50,12 @@ export const CAMERA = {
   van: { dist: 7.5, height: 1.8, pitchMin: -5, pitchMax: 40, pitch0: 12, fov: 65, fovBoost: 8 },
   yawPerPx: 0.006, pitchPerPx: 0.004,
   recenterDelay: 1.5, recenterRate: 1.5, vanRecenterRate: 2.5,
-  minAboveGround: 0.5, minDist: 1.5,
+  minAboveGround: 0.5, minDist: 1.5, softMinDist: 2.5,
   shake: { dealt: [0.08, 0.05], dealtHeavy: [0.15, 0.12], taken: [0.2, 0.15] },
   hitStop: { light: 0.06, heavy: 0.08 },
 };
 
-export const TEMPLE = { radius: 3.8, burnDist: 6, burnTime: 3.0, burnedFireTime: 20 };
+export const TEMPLE = { radius: 3.8, half: 3.5, burnDist: 6, burnTime: 3.0, burnedFireTime: 20 };
 
 export const ALARM = {
   max: 3, hitsPerLevel: 4, calmTime: 20, nearDist: 15,
