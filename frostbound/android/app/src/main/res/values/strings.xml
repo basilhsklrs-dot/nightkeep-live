@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Frostbound</string>
+    <string name="title_activity_main">Frostbound</string>
+    <string name="package_name">com.frostbound.game</string>
+    <string name="custom_url_scheme">com.frostbound.game</string>
+</resources>

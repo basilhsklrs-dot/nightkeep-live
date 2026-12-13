@@ -1,0 +1,6 @@
+{
+  "appId": "com.frostbound.game",
+  "appName": "Frostbound",
+  "webDir": "dist",
+  "android": { "backgroundColor": "#05070a" }
+}
