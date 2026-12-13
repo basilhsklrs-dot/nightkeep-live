@@ -59,11 +59,11 @@ test('pointercancel απελευθερώνει joystick και κουμπί', ()
   r.releaseAll();
 });
 
-test('νεκρή ζώνη και κορεσμός στο 1', () => {
+test('κορεσμός στο 1 και θέση λαβής', () => {
   const { r, log } = setup();
   r.down(1, 100, 250); r.move(1, 300, 250);
   assert.deepEqual(log.at(-1), ['axis', 1, 0]);
-  assert.deepEqual(r.stickBase(), { x: 100, y: 250, kx: 145, ky: 250 });
+  assert.deepEqual(r.stickBase(), { x: 100, y: 250, kx: 155, ky: 250 });
 });
 
 test('releaseAll (π.χ. παρασκήνιο) αφήνει όλα', () => {
