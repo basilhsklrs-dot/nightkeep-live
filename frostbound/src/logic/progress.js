@@ -40,11 +40,9 @@ export function createProgress(storage = globalThis.localStorage) {
     get data() { return data; },
     get status() { return status; },
     hasSave() {
-      if (status === 'corrupted' && !p._savedOnce) return false;
-      const d = data;
-      return status !== 'fresh' || p._savedOnce
-        ? (TEMPLE_IDS.some((id) => d.temples[id]) || d.weapons.length > 1 || d.rivalDefeated)
-        : false;
+      // «Αποθήκευση» = υπάρχει αποθηκευμένη πρόοδος (όχι μόνο η ρύθμιση ήχου).
+      if (status !== 'loaded' && !p._savedOnce) return false;
+      return TEMPLE_IDS.some((id) => data.temples[id]) || data.weapons.length > 1 || data.rivalDefeated;
     },
     _savedOnce: false,
     burnTemple(id) {
